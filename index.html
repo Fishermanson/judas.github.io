@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Karaoke Nongalex — Web Karaoke By Fisherman's Son</title>
   <link rel="icon" type="image/png" href="logo.png" />
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #080a12;
@@ -458,11 +457,11 @@
           <h3 style="font-size:15px;">📱 สแกน QR Code สั่งเพลงจากมือถือ</h3>
           <div class="room-badge" id="roomStatus">กำลังเปิดห้อง P2P...</div>
           <div><img id="qrImg" alt="QR Code Remote" src="" /></div>
-          <div style="font-size:12px; color:var(--muted);">เชื่อมต่อแบบ P2P ตรงถึงหน้าจอนี้ ไม่ต้องตั้งค่า IP</div>
+          <div style="font-size:12px; color:var(--muted);">เชื่อมต่อผ่าน HTTPS (ใช้ได้ทั้ง Wi-Fi และ 4G/5G)</div>
           <div class="qr-url" id="qrUrlText"></div>
           <div style="margin-top:10px; display:flex; gap:6px; justify-content:center;">
             <button class="btn btn-sm" onclick="copyRemoteUrl()">📋 คัดลอกลิงก์รีโมต</button>
-            <button class="btn btn-sm btn-primary" onclick="initPeerHost()">🔄 สร้างห้องใหม่</button>
+            <button class="btn btn-sm btn-primary" onclick="initRemoteHost(true)">🔄 สร้างห้องใหม่</button>
           </div>
         </div>
         <div style="font-size:12px; color:var(--muted); background:rgba(255,255,255,0.04); padding:10px; border-radius:10px; line-height:1.5;">
@@ -497,13 +496,9 @@
 
     <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
       <div class="input-row">
-        <input type="text" id="rUrlInput" class="input" placeholder="วางลิงก์ YouTube เพื่อส่งเข้าคิวจอหลัก..." onkeydown="if(event.key==='Enter') remoteAddUrl()" />
-        <button class="btn btn-primary btn-sm" onclick="remoteAddUrl()">+ ส่งเพลง</button>
-      </div>
-      <div class="input-row">
-        <input type="text" id="rSearchInput" class="input" placeholder="ค้นหาเพลงคาราโอเกะ..." onkeydown="if(event.key==='Enter') remoteSearchOnline()" />
-        <button class="btn btn-sm" onclick="startVoiceSearch('rSearchInput', remoteSearchOnline)">🎤</button>
-        <button class="btn btn-primary btn-sm" onclick="remoteSearchOnline()">🔍</button>
+        <input type="text" id="rSearchInput" class="input" placeholder="พิมพ์ชื่อเพลงคาราโอเกะ หรือ วางลิงก์ YouTube..." onkeydown="if(event.key==='Enter') remoteSmartSearch()" />
+        <button class="btn btn-sm" onclick="startVoiceSearch('rSearchInput', remoteSmartSearch)">🎤</button>
+        <button class="btn btn-primary btn-sm" onclick="remoteSmartSearch()">🔍 ค้นหา</button>
       </div>
       <div id="rSearchStatus" style="font-size:12px; color:var(--muted);"></div>
       <div id="rSongsContainer" class="list"></div>
@@ -555,11 +550,11 @@
     let audioCtx = null, mediaSrc = null, vocalCutOn = false;
     let dryGain = null, wetGain = null;
 
-    // PeerJS P2P Remote
-    let hostPeer = null;
-    let remoteConns = [];
-    let remotePeer = null;
-    let hostConn = null;
+    // HTTPS 443 Real-Time Relay (ntfy.sh SSE + POST — works across 4G/5G & Firewalls)
+    const RELAY_BASE = "https://ntfy.sh";
+    let roomTopic = "";
+    let relayES = null;
+    const seenMsgIds = new Set();
     let remoteRoomId = new URLSearchParams(window.location.search).get("remote");
 
     function esc(s) {
@@ -989,58 +984,78 @@
       rec.start();
     }
 
-    // ================= PEERJS P2P QR REMOTE =================
+    // ================= HTTPS 443 QR REMOTE (NTFY SSE + POST) =================
     function getRoomUrl(roomId) {
       const base = window.location.href.split("?")[0];
       return `${base}?remote=${encodeURIComponent(roomId)}`;
     }
 
-    function initPeerHost() {
-      if (typeof Peer === "undefined") {
-        document.getElementById("roomStatus").textContent = "โหมดออฟไลน์ (ไม่มี PeerJS)";
-        return;
+    async function relaySend(topic, obj) {
+      try {
+        const res = await fetch(`${RELAY_BASE}/${encodeURIComponent(topic)}`, {
+          method: "POST",
+          body: JSON.stringify(obj),
+        });
+        return res.ok;
+      } catch (_) {
+        return false;
       }
-      if (hostPeer) hostPeer.destroy();
-      const roomCode = "karaoke-" + Math.random().toString(36).slice(2, 7);
-      document.getElementById("roomStatus").textContent = "กำลังสร้างห้อง P2P...";
-      hostPeer = new Peer(roomCode);
-      hostPeer.on("open", (id) => {
-        const url = getRoomUrl(id);
-        document.getElementById("roomStatus").textContent = `ห้องออนไลน์: ${id}`;
-        document.getElementById("qrUrlText").textContent = url;
-        document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
-      });
-      hostPeer.on("connection", (conn) => {
-        remoteConns.push(conn);
-        conn.on("open", () => {
-          showToast("📱 มีมือถือเชื่อมต่อรีโมตเข้ามาแล้ว");
-          broadcastState();
-        });
-        conn.on("data", (msg) => {
-          if (!msg || !msg.cmd) return;
-          if (msg.cmd === "enqueue" && msg.song) enqueueSong(msg.song);
-          else if (msg.cmd === "toggle") togglePlayPause();
-          else if (msg.cmd === "next") playNext();
-          else if (msg.cmd === "vocal_cut") toggleVocalCut();
-          else if (msg.cmd === "remove" && msg.uid) removeFromQueue(msg.uid);
-        });
-        conn.on("close", () => {
-          remoteConns = remoteConns.filter((c) => c !== conn);
-        });
-      });
-      hostPeer.on("error", () => {
-        document.getElementById("roomStatus").textContent = "เชื่อมต่อห้องไม่ได้ (ลองกดสร้างห้องใหม่)";
-      });
+    }
+
+    function initRemoteHost(forceNew = false) {
+      if (relayES) { relayES.close(); relayES = null; }
+      let saved = sessionStorage.getItem("karaoke_room_topic");
+      if (!saved || forceNew) {
+        saved = "karaoke_ng_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
+        sessionStorage.setItem("karaoke_room_topic", saved);
+      }
+      roomTopic = saved;
+      const url = getRoomUrl(roomTopic);
+      document.getElementById("roomStatus").textContent = "กำลังเชื่อมต่อห้อง...";
+      document.getElementById("qrUrlText").textContent = url;
+      document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+
+      relayES = new EventSource(`${RELAY_BASE}/${encodeURIComponent(roomTopic)}/sse`);
+      relayES.onopen = () => {
+        document.getElementById("roomStatus").textContent = `✅ ห้องพร้อมใช้งาน (${roomTopic.slice(-6).toUpperCase()})`;
+      };
+      relayES.onmessage = (ev) => {
+        try {
+          const envelope = JSON.parse(ev.data);
+          if (envelope.event !== "message" || !envelope.message) return;
+          if (envelope.id && seenMsgIds.has(envelope.id)) return;
+          if (envelope.id) seenMsgIds.add(envelope.id);
+          const msg = JSON.parse(envelope.message);
+          if (!msg || msg.from !== "remote") return;
+
+          if (msg.cmd === "hello") {
+            showToast("📱 มีมือถือเชื่อมต่อรีโมตเข้ามาแล้ว");
+            broadcastState();
+          } else if (msg.cmd === "enqueue" && msg.song) {
+            enqueueSong(msg.song);
+          } else if (msg.cmd === "toggle") {
+            togglePlayPause();
+          } else if (msg.cmd === "next") {
+            playNext();
+          } else if (msg.cmd === "vocal_cut") {
+            toggleVocalCut();
+          } else if (msg.cmd === "remove" && msg.uid) {
+            removeFromQueue(msg.uid);
+          }
+        } catch (_) {}
+      };
+      relayES.onerror = () => {
+        document.getElementById("roomStatus").textContent = "กำลังเชื่อมต่อห้องใหม่...";
+      };
     }
 
     function broadcastState() {
-      const state = {
+      if (!roomTopic) return;
+      relaySend(roomTopic, {
+        from: "host",
         type: "state",
         now: currentSong ? currentSong.title : "ยังไม่มีเพลง",
         queue: queue.map((q) => ({ uid: q.uid, title: q.title, type: q.type })),
-      };
-      remoteConns.forEach((c) => {
-        if (c.open) c.send(state);
       });
     }
 
@@ -1054,68 +1069,79 @@
 
     // ================= MOBILE REMOTE CLIENT =================
     let remoteOnlineResults = [];
-    function initRemoteClient(roomId) {
+    function initRemoteClient(topic) {
+      roomTopic = topic;
       document.getElementById("playerApp").classList.add("hidden");
       document.getElementById("remoteApp").classList.remove("hidden");
-      if (typeof Peer === "undefined") {
-        document.getElementById("remoteConnBadge").textContent = "ไม่มี PeerJS";
+      const badge = document.getElementById("remoteConnBadge");
+      badge.textContent = "กำลังเชื่อมต่อ...";
+
+      relayES = new EventSource(`${RELAY_BASE}/${encodeURIComponent(topic)}/sse`);
+      relayES.onopen = () => {
+        badge.textContent = "✅ พร้อมส่งเพลง";
+        relaySend(topic, { from: "remote", cmd: "hello" });
+      };
+      relayES.onmessage = (ev) => {
+        try {
+          const envelope = JSON.parse(ev.data);
+          if (envelope.event !== "message" || !envelope.message) return;
+          const data = JSON.parse(envelope.message);
+          if (!data || data.from !== "host" || data.type !== "state") return;
+          badge.textContent = "✅ เชื่อมต่อจอหลักแล้ว";
+          document.getElementById("remoteNowName").textContent = data.now || "ยังไม่มีเพลง";
+          document.getElementById("rQueueCount").textContent = (data.queue || []).length;
+          document.getElementById("rQueueList").innerHTML = (data.queue || []).length
+            ? data.queue
+                .map(
+                  (q, i) => `
+                <div class="item">
+                  <div class="item-info"><div class="item-title">${i + 1}. ${esc(q.title)}</div></div>
+                  <button class="btn btn-xs" onclick="sendRemoteCmd('remove', {uid:'${q.uid}'})">✕</button>
+                </div>`
+                )
+                .join("")
+            : `<div style="color:var(--muted); font-size:13px;">ยังไม่มีเพลงในคิว</div>`;
+        } catch (_) {}
+      };
+      relayES.onerror = () => {
+        badge.textContent = "กำลังเชื่อมใหม่...";
+      };
+    }
+
+    async function sendRemoteCmd(cmd, extra = {}) {
+      if (!roomTopic) return;
+      const ok = await relaySend(roomTopic, { from: "remote", cmd, ...extra });
+      if (ok) {
+        if (cmd === "enqueue") showToast("ส่งเพลงเข้าคิวจอหลักแล้ว ✅");
+        else if (cmd === "next") showToast("สั่งข้ามเพลงแล้ว ⏭");
+        else if (cmd === "toggle") showToast("สั่งเล่น/หยุดแล้ว ⏯");
+        else if (cmd === "vocal_cut") showToast("สลับโหมดตัดเสียงร้องแล้ว 🎤");
+      } else {
+        showToast("ส่งคำสั่งไม่สำเร็จ กรุณาลองใหม่");
+      }
+    }
+
+    async function remoteSmartSearch() {
+      const inp = document.getElementById("rSearchInput");
+      const raw = (inp.value || "").trim();
+      if (!raw) return;
+
+      // If user pasted a YouTube URL or video ID, send straight to queue!
+      const vid = extractYouTubeId(raw);
+      if (vid && (raw.includes("http") || raw.includes("youtu") || raw.length === 11)) {
+        document.getElementById("rSearchStatus").textContent = "กำลังดึงชื่อเพลงจาก YouTube...";
+        const meta = await fetchYouTubeTitle(vid);
+        await sendRemoteCmd("enqueue", { song: { title: meta.title, artist: meta.artist, src: vid, type: "youtube" } });
+        inp.value = "";
+        document.getElementById("rSearchStatus").textContent = `ส่งเข้าคิวแล้ว: ${meta.title}`;
         return;
       }
-      remotePeer = new Peer();
-      remotePeer.on("open", () => {
-        hostConn = remotePeer.connect(roomId);
-        hostConn.on("open", () => {
-          document.getElementById("remoteConnBadge").textContent = "✅ เชื่อมต่อจอหลักแล้ว";
-        });
-        hostConn.on("data", (data) => {
-          if (data && data.type === "state") {
-            document.getElementById("remoteNowName").textContent = data.now || "ยังไม่มีเพลง";
-            document.getElementById("rQueueCount").textContent = (data.queue || []).length;
-            document.getElementById("rQueueList").innerHTML = (data.queue || []).length
-              ? data.queue
-                  .map(
-                    (q, i) => `
-                  <div class="item">
-                    <div class="item-info"><div class="item-title">${i + 1}. ${esc(q.title)}</div></div>
-                    <button class="btn btn-xs" onclick="sendRemoteCmd('remove', {uid:'${q.uid}'})">✕</button>
-                  </div>`
-                  )
-                  .join("")
-              : `<div style="color:var(--muted); font-size:13px;">ยังไม่มีเพลงในคิว</div>`;
-          }
-        });
-        hostConn.on("close", () => {
-          document.getElementById("remoteConnBadge").textContent = "หลุดการเชื่อมต่อ";
-        });
-      });
-    }
 
-    function sendRemoteCmd(cmd, extra = {}) {
-      if (!hostConn || !hostConn.open) {
-        showToast("ยังไม่ได้เชื่อมต่อกับจอหลัก");
-        return;
-      }
-      hostConn.send({ cmd, ...extra });
-      if (cmd === "enqueue") showToast("ส่งเพลงเข้าคิวจอหลักแล้ว ✅");
-    }
-
-    async function remoteAddUrl() {
-      const el = document.getElementById("rUrlInput");
-      const vid = extractYouTubeId(el.value);
-      if (!vid) { showToast("กรุณาวางลิงก์ YouTube"); return; }
-      const meta = await fetchYouTubeTitle(vid);
-      sendRemoteCmd("enqueue", { song: { title: meta.title, artist: meta.artist, src: vid, type: "youtube" } });
-      el.value = "";
-    }
-
-    async function remoteSearchOnline() {
-      const kw = (document.getElementById("rSearchInput").value || "").trim();
-      if (!kw) return;
-      document.getElementById("rSearchStatus").textContent = `กำลังค้นหา "${kw}"...`;
-      remoteOnlineResults = await queryPipedSearch(kw);
+      document.getElementById("rSearchStatus").textContent = `กำลังค้นหา "${raw}"...`;
+      remoteOnlineResults = await queryPipedSearch(raw);
       document.getElementById("rSearchStatus").textContent = remoteOnlineResults.length
-        ? `พบ ${remoteOnlineResults.length} เพลง`
-        : "ไม่พบผลลัพธ์ ลองวางลิงก์ YouTube ด้านบนแทน";
+        ? `พบ ${remoteOnlineResults.length} เพลง — กด + ส่งคิว ได้เลย`
+        : "ไม่พบผลลัพธ์ ลองวางลิงก์ YouTube แทน";
       document.getElementById("rSongsContainer").innerHTML = remoteOnlineResults
         .map(
           (s, i) => `
@@ -1133,7 +1159,7 @@
     } else {
       renderSongsList();
       renderQueue();
-      initPeerHost();
+      initRemoteHost(false);
     }
   </script>
 </body>
