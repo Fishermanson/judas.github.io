@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Karaoke Nongalex — Web Karaoke By Fisherman's Son</title>
   <link rel="icon" type="image/png" href="logo.png" />
+  <script src="https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg: #080a12;
@@ -550,10 +551,14 @@
     let audioCtx = null, mediaSrc = null, vocalCutOn = false;
     let dryGain = null, wetGain = null;
 
-    // HTTPS 443 Real-Time Relay (ntfy.sh SSE + POST — works across 4G/5G & Firewalls)
-    const RELAY_BASE = "https://ntfy.sh";
+    // MQTT over Secure WebSocket (EMQX + HiveMQ failover — QoS 1 + Retained State, no 4G/5G CGNAT rate-limit)
+    const MQTT_BROKERS = [
+      "wss://broker.emqx.io:8084/mqtt",
+      "wss://broker.hivemq.com:8884/mqtt",
+    ];
+    let brokerIdx = 0;
+    let mqttClient = null;
     let roomTopic = "";
-    let relayES = null;
     const seenMsgIds = new Set();
     let remoteRoomId = new URLSearchParams(window.location.search).get("remote");
 
@@ -984,52 +989,88 @@
       rec.start();
     }
 
-    // ================= HTTPS 443 QR REMOTE (NTFY SSE + POST) =================
+    // ================= MQTT OVER WSS QR REMOTE (EMQX / HIVEMQ) =================
     function getRoomUrl(roomId) {
       const base = window.location.href.split("?")[0];
       return `${base}?remote=${encodeURIComponent(roomId)}`;
     }
 
-    async function relaySend(topic, obj) {
-      try {
-        const res = await fetch(`${RELAY_BASE}/${encodeURIComponent(topic)}`, {
-          method: "POST",
-          body: JSON.stringify(obj),
-        });
-        return res.ok;
-      } catch (_) {
-        return false;
+    function connectMqtt(onConnected, onMsg, onStatusText) {
+      if (typeof mqtt === "undefined") {
+        onStatusText("โหลดไลบรารี MQTT ไม่สำเร็จ");
+        return;
       }
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (_) {}
+        mqttClient = null;
+      }
+      const url = MQTT_BROKERS[brokerIdx % MQTT_BROKERS.length];
+      let switched = false;
+      const failTimer = setTimeout(() => {
+        if (!mqttClient || !mqttClient.connected) {
+          switched = true;
+          brokerIdx = (brokerIdx + 1) % MQTT_BROKERS.length;
+          connectMqtt(onConnected, onMsg, onStatusText);
+        }
+      }, 6000);
+
+      mqttClient = mqtt.connect(url, {
+        clientId: "kng_" + Math.random().toString(36).slice(2, 10),
+        clean: true,
+        connectTimeout: 5500,
+        reconnectPeriod: 2500,
+      });
+
+      mqttClient.on("connect", () => {
+        clearTimeout(failTimer);
+        onConnected(mqttClient);
+      });
+      mqttClient.on("message", (topic, payload) => {
+        try {
+          onMsg(topic, JSON.parse(payload.toString()));
+        } catch (_) {}
+      });
+      mqttClient.on("error", () => {
+        if (!switched && (!mqttClient || !mqttClient.connected)) {
+          clearTimeout(failTimer);
+          switched = true;
+          brokerIdx = (brokerIdx + 1) % MQTT_BROKERS.length;
+          connectMqtt(onConnected, onMsg, onStatusText);
+        }
+      });
+      mqttClient.on("offline", () => onStatusText("กำลังเชื่อมใหม่..."));
     }
 
     function initRemoteHost(forceNew = false) {
-      if (relayES) { relayES.close(); relayES = null; }
       let saved = sessionStorage.getItem("karaoke_room_topic");
       if (!saved || forceNew) {
-        saved = "karaoke_ng_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-3);
+        saved = "kng_" + Math.random().toString(36).slice(2, 9);
         sessionStorage.setItem("karaoke_room_topic", saved);
       }
       roomTopic = saved;
       const url = getRoomUrl(roomTopic);
-      document.getElementById("roomStatus").textContent = "กำลังเชื่อมต่อห้อง...";
+      const stEl = document.getElementById("roomStatus");
+      stEl.textContent = "กำลังเปิดห้องรีโมต...";
       document.getElementById("qrUrlText").textContent = url;
       document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
 
-      relayES = new EventSource(`${RELAY_BASE}/${encodeURIComponent(roomTopic)}/sse`);
-      relayES.onopen = () => {
-        document.getElementById("roomStatus").textContent = `✅ ห้องพร้อมใช้งาน (${roomTopic.slice(-6).toUpperCase()})`;
-      };
-      relayES.onmessage = (ev) => {
-        try {
-          const envelope = JSON.parse(ev.data);
-          if (envelope.event !== "message" || !envelope.message) return;
-          if (envelope.id && seenMsgIds.has(envelope.id)) return;
-          if (envelope.id) seenMsgIds.add(envelope.id);
-          const msg = JSON.parse(envelope.message);
-          if (!msg || msg.from !== "remote") return;
+      const cmdTopic = `karaoke/nongalex/${roomTopic}/cmd`;
+      connectMqtt(
+        (client) => {
+          client.subscribe(cmdTopic, { qos: 1 }, (err) => {
+            if (!err) {
+              stEl.textContent = `✅ ห้องออนไลน์ (${roomTopic.slice(-5).toUpperCase()})`;
+              broadcastState();
+            }
+          });
+        },
+        (_t, msg) => {
+          if (!msg || !msg.cmd) return;
+          if (msg.mid && seenMsgIds.has(msg.mid)) return;
+          if (msg.mid) seenMsgIds.add(msg.mid);
 
           if (msg.cmd === "hello") {
-            showToast("📱 มีมือถือเชื่อมต่อรีโมตเข้ามาแล้ว");
+            showToast("📱 มือถือเชื่อมต่อรีโมตแล้ว");
             broadcastState();
           } else if (msg.cmd === "enqueue" && msg.song) {
             enqueueSong(msg.song);
@@ -1042,21 +1083,20 @@
           } else if (msg.cmd === "remove" && msg.uid) {
             removeFromQueue(msg.uid);
           }
-        } catch (_) {}
-      };
-      relayES.onerror = () => {
-        document.getElementById("roomStatus").textContent = "กำลังเชื่อมต่อห้องใหม่...";
-      };
+        },
+        (txt) => { stEl.textContent = txt; }
+      );
     }
 
     function broadcastState() {
-      if (!roomTopic) return;
-      relaySend(roomTopic, {
-        from: "host",
-        type: "state",
+      if (!roomTopic || !mqttClient || !mqttClient.connected) return;
+      const stateTopic = `karaoke/nongalex/${roomTopic}/state`;
+      const payload = JSON.stringify({
         now: currentSong ? currentSong.title : "ยังไม่มีเพลง",
         queue: queue.map((q) => ({ uid: q.uid, title: q.title, type: q.type })),
+        ts: Date.now(),
       });
+      mqttClient.publish(stateTopic, payload, { qos: 1, retain: true });
     }
 
     function copyRemoteUrl() {
@@ -1076,17 +1116,17 @@
       const badge = document.getElementById("remoteConnBadge");
       badge.textContent = "กำลังเชื่อมต่อ...";
 
-      relayES = new EventSource(`${RELAY_BASE}/${encodeURIComponent(topic)}/sse`);
-      relayES.onopen = () => {
-        badge.textContent = "✅ พร้อมส่งเพลง";
-        relaySend(topic, { from: "remote", cmd: "hello" });
-      };
-      relayES.onmessage = (ev) => {
-        try {
-          const envelope = JSON.parse(ev.data);
-          if (envelope.event !== "message" || !envelope.message) return;
-          const data = JSON.parse(envelope.message);
-          if (!data || data.from !== "host" || data.type !== "state") return;
+      const stateTopic = `karaoke/nongalex/${topic}/state`;
+      const cmdTopic = `karaoke/nongalex/${topic}/cmd`;
+
+      connectMqtt(
+        (client) => {
+          badge.textContent = "✅ เชื่อมต่อจอหลักแล้ว";
+          client.subscribe(stateTopic, { qos: 1 });
+          client.publish(cmdTopic, JSON.stringify({ cmd: "hello", mid: "h_" + Date.now() }), { qos: 1 });
+        },
+        (_t, data) => {
+          if (!data) return;
           badge.textContent = "✅ เชื่อมต่อจอหลักแล้ว";
           document.getElementById("remoteNowName").textContent = data.now || "ยังไม่มีเพลง";
           document.getElementById("rQueueCount").textContent = (data.queue || []).length;
@@ -1101,24 +1141,36 @@
                 )
                 .join("")
             : `<div style="color:var(--muted); font-size:13px;">ยังไม่มีเพลงในคิว</div>`;
-        } catch (_) {}
-      };
-      relayES.onerror = () => {
-        badge.textContent = "กำลังเชื่อมใหม่...";
-      };
+        },
+        (txt) => { badge.textContent = txt; }
+      );
     }
 
-    async function sendRemoteCmd(cmd, extra = {}) {
-      if (!roomTopic) return;
-      const ok = await relaySend(roomTopic, { from: "remote", cmd, ...extra });
-      if (ok) {
-        if (cmd === "enqueue") showToast("ส่งเพลงเข้าคิวจอหลักแล้ว ✅");
-        else if (cmd === "next") showToast("สั่งข้ามเพลงแล้ว ⏭");
-        else if (cmd === "toggle") showToast("สั่งเล่น/หยุดแล้ว ⏯");
-        else if (cmd === "vocal_cut") showToast("สลับโหมดตัดเสียงร้องแล้ว 🎤");
-      } else {
-        showToast("ส่งคำสั่งไม่สำเร็จ กรุณาลองใหม่");
+    function sendRemoteCmd(cmd, extra = {}) {
+      if (!roomTopic || !mqttClient || !mqttClient.connected) {
+        showToast("กำลังเชื่อมต่อห้อง กรุณารอ 1–2 วินาทีแล้วกดใหม่");
+        return;
       }
+      const cmdTopic = `karaoke/nongalex/${roomTopic}/cmd`;
+      const mid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      mqttClient.publish(
+        cmdTopic,
+        JSON.stringify({ cmd, mid, ...extra }),
+        { qos: 1 },
+        (err) => {
+          if (err) {
+            showToast("ส่งคำสั่งไม่สำเร็จ กรุณาลองใหม่");
+          } else if (cmd === "enqueue") {
+            showToast("ส่งเพลงเข้าคิวจอหลักแล้ว ✅");
+          } else if (cmd === "next") {
+            showToast("สั่งข้ามเพลงแล้ว ⏭");
+          } else if (cmd === "toggle") {
+            showToast("สั่งเล่น/หยุดแล้ว ⏯");
+          } else if (cmd === "vocal_cut") {
+            showToast("สลับโหมดตัดเสียงร้องแล้ว 🎤");
+          }
+        }
+      );
     }
 
     async function remoteSmartSearch() {
