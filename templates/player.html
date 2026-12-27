@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karaoke Nongalex</title>
+  <style>
+    :root {
+      --bg: #0b0d17;
+      --panel: #141829;
+      --card: #1c2238;
+      --accent: #ff3b7f;
+      --accent2: #6c5ce7;
+      --text: #f5f6fa;
+      --muted: #9aa4c2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: linear-gradient(180deg, rgba(11,13,23,0.95), rgba(11,13,23,0.6));
+      z-index: 2;
+    }
+    .brand {
+      font-size: 20px;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), #ff9f43);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .now-title {
+      font-size: 15px;
+      color: var(--text);
+      opacity: 0.9;
+    }
+    .video-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    video, iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #000;
+    }
+    .empty-stage {
+      text-align: center;
+      padding: 40px;
+      max-width: 520px;
+    }
+    .empty-stage h2 {
+      font-size: 28px;
+      margin-bottom: 12px;
+      color: #fff;
+    }
+    .empty-stage p {
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 9px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: 0.15s;
+    }
+    .btn:hover { background: #262e4b; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+
+    .sidebar {
+      width: 340px;
+      background: var(--panel);
+      border-left: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 16px;
+    }
+    .qr-box {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .qr-box img {
+      width: 156px;
+      height: 156px;
+      border-radius: 10px;
+      background: #fff;
+      padding: 6px;
+      margin-bottom: 10px;
+    }
+    .qr-box h3 {
+      font-size: 15px;
+      margin-bottom: 4px;
+    }
+    .qr-url {
+      font-size: 12px;
+      color: #70a1ff;
+      word-break: break-all;
+    }
+    .queue-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .queue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .queue-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .q-item {
+      background: var(--card);
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: 0.15s;
+    }
+    .q-item:hover {
+      border-color: var(--accent);
+    }
+    .q-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+    .q-badge {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .folder-hint {
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(255,255,255,0.04);
+      padding: 8px 10px;
+      border-radius: 8px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="topbar">
+      <div class="brand">Karaoke Nongalex <span style="font-size:12px;font-weight:400;-webkit-text-fill-color:#9aa4c2;margin-left:8px;">By Fisherman's Son</span></div>
+      <div class="now-title" id="nowTitle">พร้อมเล่น — สแกน QR Code เพื่อเลือกเพลง</div>
+    </div>
+
+    <div class="video-wrap" id="videoWrap">
+      <div class="empty-stage" id="emptyStage">
+        <h2>สแกน QR Code เพื่อเริ่มร้องเพลง</h2>
+        <p>ใช้มือถือหรือแท็บเล็ตใน Wi-Fi เดียวกัน สแกน QR Code ด้านขวาเพื่อเลือกเพลง ดูคิว และควบคุมการเล่นได้เลย</p>
+      </div>
+      <video id="localPlayer" controls autoplay style="display:none;"></video>
+      <iframe id="ytPlayer" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="display:none;"></iframe>
+    </div>
+
+    <div class="controls-bar">
+      <button class="btn" onclick="sendControl('toggle')" id="playPauseBtn">เล่น / หยุด</button>
+      <button class="btn" onclick="sendControl('vocal_cut')" id="vocalCutBtn">🎤 เสียงร้อง: เปิด</button>
+      <button class="btn btn-primary" onclick="sendControl('next')">เพลงถัดไป ⏭</button>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="qr-box">
+      <img src="/qr.png" alt="QR Code Remote" />
+      <h3>สแกนเพื่อเลือกเพลง (Mobile / Tablet)</h3>
+      <div class="qr-url">{{ remote_url }}</div>
+    </div>
+
+    <div class="queue-section">
+      <div class="queue-header">
+        <span>คิวเพลงถัดไป</span>
+        <span id="queueCount">0 เพลง</span>
+      </div>
+      <div class="queue-list" id="queueList"></div>
+    </div>
+
+    <div class="folder-hint">
+      โฟลเดอร์เพลง: {{ songs_dir }}
+    </div>
+  </aside>
+
+  <script>
+    let lastSeq = -1;
+    let currentUid = null;
+    const localPlayer = document.getElementById('localPlayer');
+    const ytPlayer = document.getElementById('ytPlayer');
+    const emptyStage = document.getElementById('emptyStage');
+    const nowTitle = document.getElementById('nowTitle');
+    const queueList = document.getElementById('queueList');
+    const queueCount = document.getElementById('queueCount');
+    const vocalCutBtn = document.getElementById('vocalCutBtn');
+
+    // Web Audio API Vocal Cut (L - R phase cancellation for local media)
+    let audioCtx = null;
+    let normalGain = null;
+    let cutGain = null;
+
+    function initAudioGraph() {
+      if (audioCtx) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        const source = audioCtx.createMediaElementSource(localPlayer);
+        const splitter = audioCtx.createChannelSplitter(2);
+        const merger = audioCtx.createChannelMerger(2);
+        const invert = audioCtx.createGain();
+        invert.gain.value = -1;
+
+        normalGain = audioCtx.createGain();
+        normalGain.gain.value = 1;
+
+        cutGain = audioCtx.createGain();
+        cutGain.gain.value = 0;
+
+        // Normal path
+        source.connect(normalGain);
+        normalGain.connect(audioCtx.destination);
+
+        // Vocal cut path (L - R)
+        source.connect(splitter);
+        splitter.connect(merger, 0, 0);
+        splitter.connect(invert, 1);
+        invert.connect(merger, 0, 0);
+        splitter.connect(merger, 0, 1);
+        invert.connect(merger, 0, 1);
+        merger.connect(cutGain);
+        cutGain.connect(audioCtx.destination);
+      } catch (e) {}
+    }
+
+    function applyVocalCut(isCut) {
+      vocalCutBtn.textContent = isCut ? '🔇 ตัดเสียงร้อง: เปิด' : '🎤 เสียงร้อง: เปิด';
+      vocalCutBtn.style.background = isCut ? 'var(--accent)' : 'var(--card)';
+      if (audioCtx && normalGain && cutGain) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        normalGain.gain.value = isCut ? 0 : 1;
+        cutGain.gain.value = isCut ? 1 : 0;
+      }
+    }
+
+    localPlayer.addEventListener('play', () => {
+      initAudioGraph();
+    });
+
+    localPlayer.addEventListener('ended', () => {
+      sendControl('next');
+    });
+
+    async function sendControl(action) {
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      pollState();
+    }
+
+    async function playQueueItem(uid) {
+      await fetch('/api/queue/play_item', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+      pollState();
+    }
+
+    function renderPlayer(state) {
+      const cur = state.current;
+      if (!cur) {
+        currentUid = null;
+        localPlayer.pause();
+        localPlayer.style.display = 'none';
+        ytPlayer.src = '';
+        ytPlayer.style.display = 'none';
+        emptyStage.style.display = 'block';
+        nowTitle.textContent = 'พร้อมเล่น — สแกน QR Code เพื่อเลือกเพลง';
+        return;
+      }
+
+      emptyStage.style.display = 'none';
+      nowTitle.textContent = 'กำลังเล่น: ' + cur.title;
+
+      if (cur.uid !== currentUid || state.last_command === 'load') {
+        currentUid = cur.uid;
+        if (cur.type === 'youtube') {
+          localPlayer.pause();
+          localPlayer.style.display = 'none';
+          nowTitle.textContent = 'กำลังโหลด: ' + cur.title;
+          fetch(`/api/youtube/stream?src=${encodeURIComponent(cur.src)}&title=${encodeURIComponent(cur.title)}`)
+            .then(r => r.json())
+            .then(d => {
+              if (d.video_id) {
+                ytPlayer.style.display = 'block';
+                ytPlayer.src = `https://www.youtube.com/embed/${d.video_id}?autoplay=1&enablejsapi=1`;
+                nowTitle.textContent = 'กำลังเล่น: ' + cur.title;
+              } else {
+                nowTitle.textContent = 'เล่นไม่ได้: ' + cur.title;
+              }
+            })
+            .catch(() => {
+              nowTitle.textContent = 'เล่นไม่ได้: ' + cur.title;
+            });
+        } else {
+          ytPlayer.src = '';
+          ytPlayer.style.display = 'none';
+          localPlayer.style.display = 'block';
+          localPlayer.src = cur.src;
+          localPlayer.play().catch(() => {});
+        }
+      } else {
+        if (state.is_playing && localPlayer.paused && localPlayer.src) {
+          localPlayer.play().catch(() => {});
+        } else if (!state.is_playing && !localPlayer.paused) {
+          localPlayer.pause();
+        }
+      }
+    }
+
+    function renderQueue(queue) {
+      queueCount.textContent = `${queue.length} เพลง`;
+      queueList.innerHTML = '';
+      if (queue.length === 0) {
+        queueList.innerHTML = '<div style="color:#9aa4c2;font-size:13px;text-align:center;padding:20px;">ยังไม่มีเพลงในคิว</div>';
+        return;
+      }
+      queue.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'q-item';
+        div.onclick = () => playQueueItem(item.uid);
+        div.innerHTML = `
+          <div>
+            <div class="q-title">${idx + 1}. ${escapeHtml(item.title)}</div>
+            <div class="q-badge">${item.type === 'youtube' ? 'YouTube' : 'Local'} • แตะเพื่อเล่นเลย</div>
+          </div>
+        `;
+        queueList.appendChild(div);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    async function pollState() {
+      try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        renderQueue(data.queue);
+        applyVocalCut(Boolean(data.vocal_cut));
+        if (data.command_seq !== lastSeq) {
+          lastSeq = data.command_seq;
+          if (data.last_command !== 'vocal_cut') {
+            renderPlayer(data);
+          }
+        }
+      } catch (e) {}
+    }
+
+    pollState();
+    setInterval(pollState, 1000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Karaoke Nongalex Remote</title>
+  <style>
+    :root {
+      --bg: #0d101c;
+      --card: #181d31;
+      --accent: #ff3b7f;
+      --accent2: #6c5ce7;
+      --text: #f5f6fa;
+      --muted: #9aa4c2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 30px;
+    }
+    header {
+      padding: 16px;
+      background: #131728;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), #ff9f43);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+    .now-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .now-info {
+      min-width: 0;
+      flex: 1;
+    }
+    .now-label { font-size: 11px; color: var(--accent); font-weight: 700; }
+    .now-name {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .now-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn {
+      background: #252c48;
+      color: #fff;
+      border: none;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+    }
+    .tabs {
+      display: flex;
+      padding: 12px 16px 0;
+      gap: 10px;
+    }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px;
+      background: var(--card);
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+    .section {
+      padding: 14px 16px;
+      display: none;
+    }
+    .section.active { display: block; }
+
+    .search-box {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: var(--card);
+      color: #fff;
+      font-size: 15px;
+      margin-bottom: 12px;
+      outline: none;
+    }
+    .url-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .url-box input {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: var(--card);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item {
+      background: var(--card);
+      padding: 12px 14px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .item-info { min-width: 0; flex: 1; }
+    .item-title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .item-actions { display: flex; gap: 6px; }
+    .cat-pills {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .pill {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border-color: transparent;
+    }
+    .group-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ff9f43;
+      margin: 14px 0 8px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #2ecc71;
+      color: #0b0d17;
+      padding: 10px 18px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 13px;
+      display: none;
+      z-index: 99;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Karaoke Nongalex Remote <span style="font-size:11px;font-weight:400;-webkit-text-fill-color:#9aa4c2;margin-left:6px;">By Fisherman's Son</span></div>
+    <div class="now-card">
+      <div class="now-info">
+        <div class="now-label">กำลังเล่น</div>
+        <div class="now-name" id="nowName">ยังไม่มีเพลง</div>
+      </div>
+      <div class="now-actions">
+        <button class="btn" onclick="control('vocal_cut')" id="vocalBtn" title="ตัดเสียงร้อง">🎤</button>
+        <button class="btn" onclick="control('toggle')">⏯</button>
+        <button class="btn btn-primary" onclick="control('next')">ถัดไป ⏭</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('queue')" id="tabQueue">คิวเพลง (0)</div>
+    <div class="tab" onclick="switchTab('songs')" id="tabSongs">เลือกเพลง</div>
+  </div>
+
+  <div class="section active" id="secQueue">
+    <div class="list" id="queueList"></div>
+  </div>
+
+  <div class="section" id="secSongs">
+    <div class="url-box" style="margin-bottom:12px;">
+      <input type="text" id="searchInput" placeholder="ค้นหาชื่อเพลง หรือ ศิลปิน..." oninput="loadSongs()" onkeydown="if(event.key==='Enter') searchYouTube()" />
+      <button class="btn" id="micBtn" onclick="startVoiceSearch()" title="พูดเพื่อค้นหา">🎤</button>
+      <button class="btn btn-primary" onclick="searchYouTube()">🔍 ค้นหา</button>
+    </div>
+    <div class="cat-pills">
+      <div class="pill active" onclick="setCategory('all', this)">ทั้งหมด</div>
+      <div class="pill" onclick="setCategory('สตริง', this)">🎸 เพลงฮิต สตริง</div>
+      <div class="pill" onclick="setCategory('ลูกทุ่ง', this)">🎤 เพลงฮิต ลูกทุ่ง</div>
+      <div class="pill" onclick="setCategory('local', this)">📁 เพลงในเครื่อง</div>
+    </div>
+    <div class="url-box">
+      <input type="text" id="urlInput" placeholder="วางลิงก์ YouTube หรือวิดีโอ..." />
+      <button class="btn btn-primary" onclick="addUrl()">+ เพิ่ม</button>
+    </div>
+    <div id="songsContainer"></div>
+  </div>
+
+  <div class="toast" id="toast">เพิ่มเข้าคิวแล้ว</div>
+
+  <script>
+    function switchTab(name) {
+      document.getElementById('tabQueue').classList.toggle('active', name === 'queue');
+      document.getElementById('tabSongs').classList.toggle('active', name === 'songs');
+      document.getElementById('secQueue').classList.toggle('active', name === 'queue');
+      document.getElementById('secSongs').classList.toggle('active', name === 'songs');
+      if (name === 'songs') loadSongs();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => t.style.display = 'none', 1800);
+    }
+
+    async function control(action) {
+      await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      pollState();
+    }
+
+    async function addSong(song) {
+      await fetch('/api/queue/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(song)
+      });
+      showToast('เพิ่มเข้าคิวแล้ว: ' + song.title);
+      pollState();
+    }
+
+    async function addUrl() {
+      const input = document.getElementById('urlInput');
+      const url = input.value.trim();
+      if (!url) return;
+      await addSong({ type: 'url', src: url, title: '' });
+      input.value = '';
+    }
+
+    async function playQueueItem(uid) {
+      await fetch('/api/queue/play_item', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+      showToast('กำลังเล่นเพลงที่เลือก');
+      pollState();
+    }
+
+    async function moveUp(uid) {
+      await fetch('/api/queue/move_up', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+      pollState();
+    }
+
+    async function removeItem(uid) {
+      await fetch('/api/queue/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid })
+      });
+      pollState();
+    }
+
+    let currentCategory = 'all';
+
+    function setCategory(cat, el) {
+      currentCategory = cat;
+      document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      if (el) el.classList.add('active');
+      loadSongs();
+    }
+
+    function createSongItem(s) {
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <div class="item-info">
+          <div class="item-title">${escapeHtml(s.title)}</div>
+          <div class="item-sub">${escapeHtml(s.artist || '')}</div>
+        </div>
+        <button class="btn btn-primary">+ คิว</button>
+      `;
+      div.querySelector('button').onclick = () => addSong(s);
+      return div;
+    }
+
+    function renderGroup(container, title, items) {
+      if (!items || items.length === 0) return;
+      const h = document.createElement('div');
+      h.className = 'group-title';
+      h.textContent = title;
+      container.appendChild(h);
+      const list = document.createElement('div');
+      list.className = 'list';
+      items.forEach(s => list.appendChild(createSongItem(s)));
+      container.appendChild(list);
+    }
+
+    async function loadSongs() {
+      const q = document.getElementById('searchInput').value.trim();
+      const container = document.getElementById('songsContainer');
+      container.innerHTML = '';
+
+      const [localRes, hitsRes] = await Promise.all([
+        fetch('/api/songs?q=' + encodeURIComponent(q)),
+        fetch('/api/hits?q=' + encodeURIComponent(q))
+      ]);
+      const localData = await localRes.json();
+      const hitsData = await hitsRes.json();
+
+      const stringHits = hitsData.hits.filter(s => s.category === 'สตริง');
+      const lukthungHits = hitsData.hits.filter(s => s.category === 'ลูกทุ่ง');
+      const localSongs = localData.songs || [];
+
+      if (currentCategory === 'all' || currentCategory === 'สตริง') {
+        renderGroup(container, '🎸 เพลงฮิต สตริง', stringHits);
+      }
+      if (currentCategory === 'all' || currentCategory === 'ลูกทุ่ง') {
+        renderGroup(container, '🎤 เพลงฮิต ลูกทุ่ง', lukthungHits);
+      }
+      if (currentCategory === 'all' || currentCategory === 'local') {
+        renderGroup(container, '📁 เพลงในเครื่อง (Local)', localSongs);
+      }
+
+      if (container.children.length === 0) {
+        container.innerHTML = '<div style="color:#9aa4c2;text-align:center;padding:24px;">ไม่พบในลิสต์ — กดปุ่ม <b>🔍 ค้นหา</b> เพื่อค้นหาจาก YouTube ได้เลย</div>';
+      }
+    }
+
+    function startVoiceSearch() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        alert('เบราว์เซอร์นี้ไม่รองรับการค้นหาด้วยเสียง');
+        return;
+      }
+      const micBtn = document.getElementById('micBtn');
+      const rec = new SpeechRec();
+      rec.lang = 'th-TH';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      micBtn.textContent = '🔴';
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById('searchInput').value = text;
+        searchYouTube();
+      };
+      rec.onerror = () => { micBtn.textContent = '🎤'; };
+      rec.onend = () => { micBtn.textContent = '🎤'; };
+      rec.start();
+    }
+
+    async function searchYouTube() {
+      const q = document.getElementById('searchInput').value.trim();
+      if (!q) return;
+      const container = document.getElementById('songsContainer');
+      container.innerHTML = '<div style="color:#9aa4c2;text-align:center;padding:24px;">กำลังค้นหา "' + escapeHtml(q) + '" จาก YouTube...</div>';
+      try {
+        const res = await fetch('/api/youtube/search?q=' + encodeURIComponent(q));
+        const data = await res.json();
+        container.innerHTML = '';
+        if (data.results && data.results.length > 0) {
+          renderGroup(container, '🔍 ผลการค้นหา YouTube: ' + q, data.results);
+        } else {
+          container.innerHTML = '<div style="color:#9aa4c2;text-align:center;padding:24px;">ไม่พบเพลงที่ค้นหา</div>';
+        }
+      } catch (e) {
+        container.innerHTML = '<div style="color:#ff6b6b;text-align:center;padding:24px;">ค้นหาไม่สำเร็จ กรุณาลองใหม่</div>';
+      }
+    }
+
+    async function pollState() {
+      try {
+        const res = await fetch('/api/state');
+        const data = await res.json();
+        document.getElementById('nowName').textContent = data.current ? data.current.title : 'ยังไม่มีเพลง';
+        const vocalBtn = document.getElementById('vocalBtn');
+        if (vocalBtn) {
+          vocalBtn.textContent = data.vocal_cut ? '🔇' : '🎤';
+          vocalBtn.style.background = data.vocal_cut ? 'var(--accent)' : '#252c48';
+        }
+        document.getElementById('tabQueue').textContent = `คิวเพลง (${data.queue.length})`;
+        const qList = document.getElementById('queueList');
+        qList.innerHTML = '';
+        if (data.queue.length === 0) {
+          qList.innerHTML = '<div style="color:#9aa4c2;text-align:center;padding:24px;">ยังไม่มีเพลงในคิว กดแท็บ "เลือกเพลง" เพื่อเพิ่มเพลง</div>';
+          return;
+        }
+        data.queue.forEach((item, idx) => {
+          const div = document.createElement('div');
+          div.className = 'item';
+          div.innerHTML = `
+            <div class="item-info" style="cursor:pointer;">
+              <div class="item-title">${idx + 1}. ${escapeHtml(item.title)}</div>
+              <div class="item-sub">แตะชื่อเพลงเพื่อเล่นทันที</div>
+            </div>
+            <div class="item-actions">
+              <button class="btn" onclick="moveUp('${item.uid}')">⬆</button>
+              <button class="btn" onclick="removeItem('${item.uid}')">✕</button>
+            </div>
+          `;
+          div.querySelector('.item-info').onclick = () => playQueueItem(item.uid);
+          qList.appendChild(div);
+        });
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    pollState();
+    setInterval(pollState, 1200);
+  </script>
+</body>
+</html>
