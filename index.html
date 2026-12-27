@@ -404,6 +404,7 @@
 
       <div class="controls-bar">
         <button class="btn" onclick="togglePlayPause()" id="playPauseBtn">⏯ เล่น / หยุด</button>
+        <button class="btn" onclick="replayCurrent()">🔁 เล่นเพลงซ้ำ</button>
         <button class="btn" onclick="toggleVocalCut()" id="vocalCutBtn" title="ตัดเสียงร้องสำหรับไฟล์ในเครื่อง (Stereo L-R)">🎤 ตัดเสียงร้อง: ปิด</button>
         <button class="btn btn-primary" onclick="playNext()">เพลงถัดไป ⏭</button>
         <button class="btn" onclick="toggleFullscreen()">⛶ เต็มจอ</button>
@@ -431,9 +432,10 @@
         </div>
 
         <div class="cat-pills">
-          <div class="pill active" onclick="setCategory('all', this)">ทั้งหมด</div>
+          <div class="pill active" onclick="setCategory('all', this)">🔥 ฮิตทั้งหมด</div>
           <div class="pill" onclick="setCategory('สตริง', this)">🎸 สตริง</div>
           <div class="pill" onclick="setCategory('ลูกทุ่ง', this)">🎤 ลูกทุ่ง</div>
+          <div class="pill" onclick="setCategory('เพื่อชีวิต', this)">🦬 เพื่อชีวิต</div>
           <div class="pill" onclick="setCategory('local', this)">📁 ไฟล์ในเครื่อง</div>
           <div class="pill" onclick="setCategory('fav', this)">⭐ เพลงโปรด</div>
         </div>
@@ -482,15 +484,16 @@
         </div>
         <span class="room-badge" id="remoteConnBadge" style="font-size:11px;">กำลังเชื่อมต่อ...</span>
       </div>
-      <div class="now-card">
-        <div style="min-width:0; flex:1;">
+      <div class="now-card" style="flex-direction:column; align-items:stretch; gap:10px;">
+        <div style="min-width:0;">
           <div style="font-size:11px; color:var(--accent); font-weight:700;">กำลังเล่นบนจอหลัก</div>
-          <div id="remoteNowName" style="font-size:14.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ยังไม่มีเพลง</div>
+          <div id="remoteNowName" style="font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">ยังไม่มีเพลง</div>
         </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm" onclick="sendRemoteCmd('vocal_cut')">🎤</button>
-          <button class="btn btn-sm" onclick="sendRemoteCmd('toggle')">⏯</button>
-          <button class="btn btn-primary btn-sm" onclick="sendRemoteCmd('next')">⏭</button>
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
+          <button class="btn btn-sm" style="justify-content:center;" onclick="sendRemoteCmd('toggle')">⏯ เล่น/หยุด</button>
+          <button class="btn btn-sm" style="justify-content:center;" onclick="sendRemoteCmd('replay')">🔁 เล่นซ้ำ</button>
+          <button class="btn btn-primary btn-sm" style="justify-content:center;" onclick="sendRemoteCmd('next')">⏭ ถัดไป</button>
+          <button class="btn btn-sm" style="justify-content:center;" onclick="sendRemoteCmd('vocal_cut')">🎤 ตัดร้อง</button>
         </div>
       </div>
     </div>
@@ -504,6 +507,19 @@
       <div id="rSearchStatus" style="font-size:12px; color:var(--muted);"></div>
       <div id="rSongsContainer" class="list"></div>
 
+      <div style="margin-top:4px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h3 style="font-size:14px; color:#ff9f43;">🔥 เพลงคาราโอเกะยอดฮิต (ค้นหาเยอะที่สุด)</h3>
+        </div>
+        <div class="cat-pills" id="rCatPills">
+          <div class="pill active" onclick="setRemoteHitCat('สตริง', this)">🎸 สตริง</div>
+          <div class="pill" onclick="setRemoteHitCat('ลูกทุ่ง', this)">🎤 ลูกทุ่ง</div>
+          <div class="pill" onclick="setRemoteHitCat('เพื่อชีวิต', this)">🦬 เพื่อชีวิต</div>
+          <div class="pill" onclick="setRemoteHitCat('all', this)">ทั้งหมด</div>
+        </div>
+        <div id="rHitsContainer" class="list" style="margin-top:8px;"></div>
+      </div>
+
       <h3 style="font-size:14px; color:var(--gold); margin-top:6px;">📋 คิวเพลงบนจอหลัก (<span id="rQueueCount">0</span>)</h3>
       <div id="rQueueList" class="list"></div>
     </div>
@@ -514,21 +530,41 @@
   <script>
     // ================= STATE & CATALOG =================
     const HIT_SONGS = [
-      { title: "ซ่อน(ไม่)หา (Ghost) คาราโอเกะ", artist: "Jeff Satur", category: "สตริง", query: "ซ่อนไม่หา Jeff Satur คาราโอเกะ" },
-      { title: "นะหน้าทอง คาราโอเกะ", artist: "โจอี้ ภูวศิษฐ์", category: "สตริง", query: "นะหน้าทอง โจอี้ ภูวศิษฐ์ คาราโอเกะ" },
-      { title: "เลือดกรุ๊ปบี คาราโอเกะ", artist: "CHRRISSA", category: "สตริง", query: "เลือดกรุ๊ปบี คาราโอเกะ" },
-      { title: "โต๊ะริม (melt) คาราโอเกะ", artist: "NONT TANONT", category: "สตริง", query: "โต๊ะริม NONT TANONT คาราโอเกะ" },
-      { title: "วาดไว้ (recall) คาราโอเกะ", artist: "BOWKYLION", category: "สตริง", query: "วาดไว้ BOWKYLION คาราโอเกะ" },
-      { title: "ถ้าเราเจอกันอีก คาราโอเกะ", artist: "Tilly Birds", category: "สตริง", query: "ถ้าเราเจอกันอีก Tilly Birds คาราโอเกะ" },
-      { title: "พิง คาราโอเกะ", artist: "NONT TANONT", category: "สตริง", query: "พิง NONT TANONT คาราโอเกะ" },
-      { title: "คาถาขุนแผน (หลวงพ่อกวย) คาราโอเกะ", artist: "กานต์ ทศน", category: "ลูกทุ่ง", query: "คาถาขุนแผน กานต์ ทศน คาราโอเกะ" },
-      { title: "รักควรมีสองคน คาราโอเกะ", artist: "พร จันทพร x เนย ภัสวรรณ", category: "ลูกทุ่ง", query: "รักควรมีสองคน คาราโอเกะ" },
-      { title: "สิมาฮักหยังตอนนี้ คาราโอเกะ", artist: "ต่าย อรทัย", category: "ลูกทุ่ง", query: "สิมาฮักหยังตอนนี้ ต่าย อรทัย คาราโอเกะ" },
-      { title: "บักแตงโม คาราโอเกะ", artist: "วงฮันแนว", category: "ลูกทุ่ง", query: "บักแตงโม วงฮันแนว คาราโอเกะ" },
-      { title: "มนต์รักตจว. คาราโอเกะ", artist: "ไผ่ พงศธร", category: "ลูกทุ่ง", query: "มนต์รักตจว ไผ่ พงศธร คาราโอเกะ" },
-      { title: "เต่างอย คาราโอเกะ", artist: "จินตหรา พูนลาภ", category: "ลูกทุ่ง", query: "เต่างอย จินตหรา คาราโอเกะ" },
-      { title: "ผู้สาวขาเลาะ คาราโอเกะ", artist: "ลำไย ไหทองคำ", category: "ลูกทุ่ง", query: "ผู้สาวขาเลาะ ลำไย ไหทองคำ คาราโอเกะ" },
-      { title: "คำแพง คาราโอเกะ", artist: "แซ็ค ชุมแพ", category: "ลูกทุ่ง", query: "คำแพง แซ็ค ชุมแพ คาราโอเกะ" },
+      // สตริง (String / Pop-Rock ยอดค้นหาสูงสุด)
+      { title: "ซ่อน(ไม่)หา (Ghost)", artist: "Jeff Satur", category: "สตริง", query: "ซ่อนไม่หา Jeff Satur คาราโอเกะ" },
+      { title: "นะหน้าทอง", artist: "โจอี้ ภูวศิษฐ์", category: "สตริง", query: "นะหน้าทอง โจอี้ ภูวศิษฐ์ คาราโอเกะ" },
+      { title: "เพลงรัก", artist: "Three Man Down", category: "สตริง", query: "เพลงรัก Three Man Down คาราโอเกะ" },
+      { title: "วาดไว้ (recall)", artist: "BOWKYLION", category: "สตริง", query: "วาดไว้ BOWKYLION คาราโอเกะ" },
+      { title: "โต๊ะริม (melt)", artist: "NONT TANONT", category: "สตริง", query: "โต๊ะริม NONT TANONT คาราโอเกะ" },
+      { title: "เลือดกรุ๊ปบี (B Blood Type)", artist: "CHRRISSA", category: "สตริง", query: "เลือดกรุ๊ปบี คาราโอเกะ" },
+      { title: "รถไฟบนฟ้า (Galaxy Express)", artist: "D Gerrard", category: "สตริง", query: "รถไฟบนฟ้า D Gerrard คาราโอเกะ" },
+      { title: "ถ้าเราเจอกันอีก (Until Then)", artist: "Tilly Birds", category: "สตริง", query: "ถ้าเราเจอกันอีก Tilly Birds คาราโอเกะ" },
+      { title: "พิง", artist: "NONT TANONT", category: "สตริง", query: "พิง NONT TANONT คาราโอเกะ" },
+      { title: "สลักจิต", artist: "ป๊อบ ปองกูล ft. ดา เอ็นโดรฟิน", category: "สตริง", query: "สลักจิต ป๊อบ ปองกูล คาราโอเกะ" },
+
+      // ลูกทุ่ง (Luk Thung ยอดค้นหาสูงสุด)
+      { title: "สวยขยี้ใจ", artist: "บุ๊ค ศุภกาญจน์", category: "ลูกทุ่ง", query: "สวยขยี้ใจ คาราโอเกะ" },
+      { title: "เด๋อ", artist: "โจอี้ ภูวศิษฐ์", category: "ลูกทุ่ง", query: "เด๋อ โจอี้ ภูวศิษฐ์ คาราโอเกะ" },
+      { title: "คาถาขุนแผน (หลวงพ่อกวย)", artist: "กานต์ ทศน", category: "ลูกทุ่ง", query: "คาถาขุนแผน กานต์ ทศน คาราโอเกะ" },
+      { title: "ดอกกระเจียวบาน", artist: "ก้อง ห้วยไร่", category: "ลูกทุ่ง", query: "ดอกกระเจียวบาน ก้อง ห้วยไร่ คาราโอเกะ" },
+      { title: "รักควรมีสองคน", artist: "พร จันทพร x เนย ภัสวรรณ", category: "ลูกทุ่ง", query: "รักควรมีสองคน คาราโอเกะ" },
+      { title: "สิมาฮักหยังตอนนี้", artist: "ต่าย อรทัย", category: "ลูกทุ่ง", query: "สิมาฮักหยังตอนนี้ ต่าย อรทัย คาราโอเกะ" },
+      { title: "บักแตงโม", artist: "วงฮันแนว", category: "ลูกทุ่ง", query: "บักแตงโม วงฮันแนว คาราโอเกะ" },
+      { title: "มนต์รักตจว.", artist: "ไผ่ พงศธร", category: "ลูกทุ่ง", query: "มนต์รักตจว ไผ่ พงศธร คาราโอเกะ" },
+      { title: "เต่างอย", artist: "จินตหรา พูนลาภ", category: "ลูกทุ่ง", query: "เต่างอย จินตหรา คาราโอเกะ" },
+      { title: "คำแพง", artist: "แซ็ค ชุมแพ", category: "ลูกทุ่ง", query: "คำแพง แซ็ค ชุมแพ คาราโอเกะ" },
+
+      // เพื่อชีวิต (Phuea Chiwit ยอดค้นหาสูงสุด)
+      { title: "ซมซาน", artist: "เสก โลโซ (LOSO)", category: "เพื่อชีวิต", query: "ซมซาน โลโซ คาราโอเกะ" },
+      { title: "ทะเลใจ", artist: "คาราบาว", category: "เพื่อชีวิต", query: "ทะเลใจ คาราบาว คาราโอเกะ" },
+      { title: "ตลอดเวลา", artist: "พงษ์สิทธิ์ คำภีร์", category: "เพื่อชีวิต", query: "ตลอดเวลา พงษ์สิทธิ์ คาราโอเกะ" },
+      { title: "มือปืน", artist: "พงษ์สิทธิ์ คำภีร์", category: "เพื่อชีวิต", query: "มือปืน พงษ์สิทธิ์ คาราโอเกะ" },
+      { title: "สุดใจ", artist: "พงษ์สิทธิ์ คำภีร์", category: "เพื่อชีวิต", query: "สุดใจ พงษ์สิทธิ์ คาราโอเกะ" },
+      { title: "บัวลอย", artist: "คาราบาว", category: "เพื่อชีวิต", query: "บัวลอย คาราบาว คาราโอเกะ" },
+      { title: "แสงจันทร์", artist: "มาลีฮวนน่า", category: "เพื่อชีวิต", query: "แสงจันทร์ มาลีฮวนน่า คาราโอเกะ" },
+      { title: "หัวใจพรือโฉ้", artist: "มาลีฮวนน่า", category: "เพื่อชีวิต", query: "หัวใจพรือโฉ้ มาลีฮวนน่า คาราโอเกะ" },
+      { title: "คิดถึง", artist: "พงษ์สิทธิ์ คำภีร์", category: "เพื่อชีวิต", query: "คิดถึง พงษ์สิทธิ์ คาราโอเกะ" },
+      { title: "ไถ่เธอคืนมา", artist: "พงษ์สิทธิ์ คำภีร์", category: "เพื่อชีวิต", query: "ไถ่เธอคืนมา พงษ์สิทธิ์ คาราโอเกะ" },
     ];
 
     const PIPED_APIS = [
@@ -768,6 +804,21 @@
       } else if (ytPlayer && ytPlayer.getPlayerState) {
         ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
       }
+    }
+
+    function replayCurrent() {
+      if (!currentSong) {
+        showToast("ยังไม่มีเพลงที่กำลังเล่น");
+        return;
+      }
+      if (currentSong.type === "local") {
+        localPlayer.currentTime = 0;
+        localPlayer.play().catch(() => {});
+      } else if (ytPlayer && ytPlayer.seekTo) {
+        ytPlayer.seekTo(0, true);
+        ytPlayer.playVideo?.();
+      }
+      showToast(`🔁 เริ่มเล่นซ้ำ: ${currentSong.title}`);
     }
 
     function toggleFullscreen() {
@@ -1076,6 +1127,8 @@
             enqueueSong(msg.song);
           } else if (msg.cmd === "toggle") {
             togglePlayPause();
+          } else if (msg.cmd === "replay") {
+            replayCurrent();
           } else if (msg.cmd === "next") {
             playNext();
           } else if (msg.cmd === "vocal_cut") {
@@ -1163,7 +1216,9 @@
           } else if (cmd === "enqueue") {
             showToast("ส่งเพลงเข้าคิวจอหลักแล้ว ✅");
           } else if (cmd === "next") {
-            showToast("สั่งข้ามเพลงแล้ว ⏭");
+            showToast("สั่งเล่นเพลงถัดไป ⏭");
+          } else if (cmd === "replay") {
+            showToast("สั่งเล่นเพลงซ้ำตั้งแต่ต้น 🔁");
           } else if (cmd === "toggle") {
             showToast("สั่งเล่น/หยุดแล้ว ⏯");
           } else if (cmd === "vocal_cut") {
@@ -1205,9 +1260,56 @@
         .join("");
     }
 
+    // ================= MOBILE REMOTE HIT SONGS =================
+    let remoteHitCat = "สตริง";
+    function setRemoteHitCat(cat, el) {
+      remoteHitCat = cat;
+      document.querySelectorAll("#rCatPills .pill").forEach((p) => p.classList.remove("active"));
+      if (el) el.classList.add("active");
+      renderRemoteHits();
+    }
+
+    function renderRemoteHits() {
+      const box = document.getElementById("rHitsContainer");
+      if (!box) return;
+      const list = HIT_SONGS.filter((s) => remoteHitCat === "all" || s.category === remoteHitCat);
+      box.innerHTML = list
+        .map(
+          (s, idx) => `
+        <div class="item">
+          <div class="item-info">
+            <div class="item-title">${idx + 1}. ${esc(s.title)}</div>
+            <div class="item-sub">${esc(s.category)} • ${esc(s.artist)}</div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-xs" onclick="remotePickHit('${esc(s.query).replace(/'/g, "\\'")}', false)">🔍 เลือก</button>
+            <button class="btn btn-primary btn-xs" onclick="remotePickHit('${esc(s.query).replace(/'/g, "\\'")}', true)">+ ส่งคิว</button>
+          </div>
+        </div>`
+        )
+        .join("");
+    }
+
+    async function remotePickHit(query, autoSend) {
+      if (!autoSend) {
+        document.getElementById("rSearchInput").value = query;
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        await remoteSmartSearch();
+        return;
+      }
+      showToast(`กำลังค้นหาและส่ง "${query}" ...`);
+      const items = await queryPipedSearch(query);
+      if (items.length) {
+        sendRemoteCmd("enqueue", { song: items[0] });
+      } else {
+        showToast("ไม่พบคลิปลองกดปุ่ม 🔍 เลือก เพื่อค้นหา");
+      }
+    }
+
     // ================= BOOT =================
     if (remoteRoomId) {
       initRemoteClient(remoteRoomId);
+      renderRemoteHits();
     } else {
       renderSongsList();
       renderQueue();
