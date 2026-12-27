@@ -1,21 +1,16 @@
 # Karaoke AI (Karaoke Nongalex)
 **By Fisherman's Son**
 
-โปรแกรมคาราโอเกะบนเครื่อง (Flask + pywebview + yt-dlp + QR Code Remote) รองรับการค้นหา/เปิดเพลงจาก YouTube และไฟล์เพลงในโฟลเดอร์ `songs/` พร้อมสแกน QR Code จากมือถือเพื่อสั่งคิวเพลงแบบรีโมตผ่านวง LAN
+- **เปิดใช้งานบนเว็บได้ทันที (GitHub Pages):** https://fishermanson.github.io/judas.github.io/
 
-## โครงสร้างไฟล์
-- `app.py` — เซิร์ฟเวอร์ Flask + หน้าต่าง Desktop Player (`pywebview`)
-- `templates/player.html` — หน้าจอเล่นคาราโอเกะ (Player)
-- `templates/remote.html` — หน้าจอรีโมตสั่งคิวเพลงจากมือถือ (สแกน QR Code)
-- `Karaoke_Nongalex.spec` — ไฟล์ตั้งค่า PyInstaller สำหรับบิ้ว `.exe`
+## ฟีเจอร์หน้าเว็บ Static (`index.html`)
+- **เล่นเพลงจาก YouTube (YouTube IFrame API):** ค้นหาเพลงคาราโอเกะอัตโนมัติ (รองรับเสียงพูดภาษาไทย 🎤) หรือวางลิงก์ YouTube ได้ทันที พร้อมเล่นเพลงถัดไปอัตโนมัติเมื่อจบเพลง
+- **เล่นไฟล์เพลงในเครื่อง + ตัดเสียงร้อง (Vocal Cut):** เลือกไฟล์ `.mp4 / .mp3 / .webm / .mkv` จากเครื่องพร้อมโหมดตัดเสียงร้องแบบ Stereo `L - R` (Web Audio API)
+- **รีโมตมือถือผ่าน QR Code (P2P WebRTC / PeerJS):** สแกน QR Code จากมือถือเพื่อสั่งคิวเพลง วางลิงก์ YouTube เล่น/หยุด และข้ามเพลงได้โดยไม่ต้องตั้งเซิร์ฟเวอร์
+- **คลังเพลงฮิต & เพลงโปรด:** แยกหมวดสตริง/ลูกทุ่ง และกด ⭐ เก็บเพลงโปรดไว้ในเครื่อง (`localStorage`)
 
-## วิธีรันใช้งาน
+## เวอร์ชัน Desktop (`app.py` / `.exe`)
 ```powershell
 pip install -r requirements.txt
 python app.py
-```
-
-## วิธีบิ้วเป็นไฟล์ `.exe`
-```powershell
-pyinstaller Karaoke_Nongalex.spec
 ```

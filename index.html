@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Karaoke Nongalex — Web Karaoke By Fisherman's Son</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #080a12;
+      --panel: #111526;
+      --card: #191f36;
+      --card-hover: #222a47;
+      --accent: #ff3b7f;
+      --accent2: #7c3aed;
+      --gold: #ff9f43;
+      --ok: #10b981;
+      --text: #f5f6fa;
+      --muted: #9aa4c2;
+      --border: rgba(255, 255, 255, 0.09);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Segoe UI", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+    .hidden { display: none !important; }
+
+    /* ================= PLAYER LAYOUT ================= */
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+    .stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      min-width: 0;
+      position: relative;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      background: linear-gradient(180deg, rgba(11, 13, 24, 0.96), rgba(11, 13, 24, 0.78));
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      box-shadow: 0 0 14px rgba(255, 59, 127, 0.45);
+    }
+    .brand {
+      font-size: 19px;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-credit {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: 6px;
+    }
+    .now-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #fff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 48vw;
+    }
+
+    .video-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #18102b 0%, #05060c 72%);
+    }
+    #ytPlayerHost, #ytPlayerHost iframe, #localPlayer {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #000;
+    }
+    .empty-stage {
+      text-align: center;
+      padding: 36px 24px;
+      max-width: 580px;
+    }
+    .empty-stage img {
+      width: 86px;
+      height: 86px;
+      border-radius: 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 0 36px rgba(255, 59, 127, 0.45);
+    }
+    .empty-stage h2 {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, #fff, #ffc2d7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .empty-stage p {
+      color: var(--muted);
+      line-height: 1.65;
+      font-size: 15px;
+      margin-bottom: 18px;
+    }
+    .quick-chips {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 11px 16px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 600;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--card-hover); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-ok { background: #059669; border: none; color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
+    .btn-xs { padding: 4px 8px; font-size: 12px; border-radius: 7px; }
+    .btn.active-toggle {
+      background: rgba(255, 59, 127, 0.25);
+      border-color: var(--accent);
+      color: #ff9ec2;
+    }
+
+    /* ================= SIDEBAR ================= */
+    .sidebar {
+      width: 390px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .side-tabs {
+      display: flex;
+      padding: 10px 12px 0;
+      gap: 6px;
+    }
+    .side-tab {
+      flex: 1;
+      text-align: center;
+      padding: 9px 6px;
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: 0.15s;
+    }
+    .side-tab.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+    .side-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      padding: 12px;
+      min-height: 0;
+      overflow-y: auto;
+      gap: 10px;
+    }
+    .side-pane.active { display: flex; }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+    .input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: var(--card);
+      color: #fff;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+
+    .cat-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      flex-shrink: 0;
+    }
+    .pill {
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .pill.active {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .item {
+      background: var(--card);
+      padding: 10px 12px;
+      border-radius: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      transition: 0.15s;
+    }
+    .item:hover { border-color: rgba(255, 59, 127, 0.5); }
+    .item-info { min-width: 0; flex: 1; }
+    .item-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #fff;
+    }
+    .item-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .item-actions { display: flex; gap: 5px; flex-shrink: 0; }
+
+    .qr-box {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .qr-box img {
+      width: 180px;
+      height: 180px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 8px;
+      margin: 10px 0;
+    }
+    .room-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #34d399;
+      font-weight: 700;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    .qr-url {
+      font-size: 11.5px;
+      color: #70a1ff;
+      word-break: break-all;
+      margin-top: 6px;
+    }
+
+    /* ================= MOBILE REMOTE VIEW ================= */
+    .remote-shell {
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg);
+      padding-bottom: 40px;
+    }
+    .remote-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #111526;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px;
+    }
+    .now-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #05120d;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13.5px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      z-index: 999;
+    }
+
+    @media (max-width: 920px) {
+      body { overflow: auto; }
+      .app-shell { flex-direction: column; height: auto; min-height: 100vh; }
+      .video-wrap { min-height: 240px; aspect-ratio: 16 / 9; }
+      .sidebar { width: 100%; border-left: none; border-top: 1px solid var(--border); min-height: 460px; }
+      .now-title { max-width: 90vw; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= DESKTOP / TV PLAYER MODE ================= -->
+  <div id="playerApp" class="app-shell">
+    <div class="stage">
+      <div class="topbar">
+        <div class="brand-wrap">
+          <img src="logo.png" alt="Logo" class="brand-logo" onerror="this.style.display='none'" />
+          <div>
+            <span class="brand">Karaoke Nongalex</span>
+            <span class="brand-credit">By Fisherman's Son</span>
+          </div>
+        </div>
+        <div class="now-title" id="nowTitle">พร้อมร้องเพลง — เลือกเพลงด้านขวา หรือวางลิงก์ YouTube</div>
+      </div>
+
+      <div class="video-wrap" id="videoWrap">
+        <div class="empty-stage" id="emptyStage">
+          <img src="logo.png" alt="Karaoke" onerror="this.style.display='none'" />
+          <h2>Karaoke Nongalex Web</h2>
+          <p>ค้นหาเพลงคาราโอเกะ YouTube, วางลิงก์ YouTube, เลือกไฟล์เพลงจากเครื่อง หรือสแกน QR Code จากมือถือเพื่อสั่งคิวเพลงแบบรีโมตได้ทันที</p>
+          <div class="quick-chips">
+            <button class="btn btn-primary" onclick="switchSideTab('songs')">🎵 เลือกเพลง / ค้นหา YouTube</button>
+            <button class="btn" onclick="document.getElementById('localFilePicker').click()">📁 เปิดไฟล์เพลงในเครื่อง</button>
+            <button class="btn" onclick="switchSideTab('remote')">📱 รีโมตมือถือ (QR Code)</button>
+          </div>
+        </div>
+        <video id="localPlayer" controls playsinline style="display:none;"></video>
+        <div id="ytPlayerHost" style="display:none;"></div>
+      </div>
+
+      <div class="controls-bar">
+        <button class="btn" onclick="togglePlayPause()" id="playPauseBtn">⏯ เล่น / หยุด</button>
+        <button class="btn" onclick="toggleVocalCut()" id="vocalCutBtn" title="ตัดเสียงร้องสำหรับไฟล์ในเครื่อง (Stereo L-R)">🎤 ตัดเสียงร้อง: ปิด</button>
+        <button class="btn btn-primary" onclick="playNext()">เพลงถัดไป ⏭</button>
+        <button class="btn" onclick="toggleFullscreen()">⛶ เต็มจอ</button>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="side-tabs">
+        <div class="side-tab active" id="stSongs" onclick="switchSideTab('songs')">🎵 เลือกเพลง</div>
+        <div class="side-tab" id="stQueue" onclick="switchSideTab('queue')">📋 คิว (<span id="queueCount">0</span>)</div>
+        <div class="side-tab" id="stRemote" onclick="switchSideTab('remote')">📱 รีโมต QR</div>
+      </div>
+
+      <!-- TAB: SONGS & SEARCH -->
+      <div class="side-pane active" id="paneSongs">
+        <div class="input-row">
+          <input type="text" id="searchInput" class="input" placeholder="ค้นหาเพลงคาราโอเกะ (ชื่อเพลง / ศิลปิน)..." onkeydown="if(event.key==='Enter') searchOnline()" />
+          <button class="btn btn-sm" id="micBtn" onclick="startVoiceSearch('searchInput', searchOnline)" title="พูดชื่อเพลง">🎤</button>
+          <button class="btn btn-primary btn-sm" onclick="searchOnline()">🔍</button>
+        </div>
+
+        <div class="input-row">
+          <input type="text" id="urlInput" class="input" placeholder="วางลิงก์ YouTube (youtube.com / youtu.be)..." onkeydown="if(event.key==='Enter') addYouTubeUrl('urlInput')" />
+          <button class="btn btn-ok btn-sm" onclick="addYouTubeUrl('urlInput')">+ เพิ่ม</button>
+        </div>
+
+        <div class="cat-pills">
+          <div class="pill active" onclick="setCategory('all', this)">ทั้งหมด</div>
+          <div class="pill" onclick="setCategory('สตริง', this)">🎸 สตริง</div>
+          <div class="pill" onclick="setCategory('ลูกทุ่ง', this)">🎤 ลูกทุ่ง</div>
+          <div class="pill" onclick="setCategory('local', this)">📁 ไฟล์ในเครื่อง</div>
+          <div class="pill" onclick="setCategory('fav', this)">⭐ เพลงโปรด</div>
+        </div>
+
+        <input type="file" id="localFilePicker" multiple accept="video/*,audio/*,.mp4,.webm,.mkv,.mp3,.wav,.m4a" style="display:none;" onchange="handleLocalFiles(this.files)" />
+        <div id="searchStatus" style="font-size:12px; color:var(--muted);"></div>
+        <div id="songsContainer" class="list"></div>
+      </div>
+
+      <!-- TAB: QUEUE -->
+      <div class="side-pane" id="paneQueue">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; color:var(--muted); font-weight:700;">คิวเพลงถัดไป</span>
+          <button class="btn btn-xs" onclick="clearQueue()">🗑 ล้างคิว</button>
+        </div>
+        <div id="queueList" class="list"></div>
+      </div>
+
+      <!-- TAB: QR MOBILE REMOTE -->
+      <div class="side-pane" id="paneRemote">
+        <div class="qr-box">
+          <h3 style="font-size:15px;">📱 สแกน QR Code สั่งเพลงจากมือถือ</h3>
+          <div class="room-badge" id="roomStatus">กำลังเปิดห้อง P2P...</div>
+          <div><img id="qrImg" alt="QR Code Remote" src="" /></div>
+          <div style="font-size:12px; color:var(--muted);">เชื่อมต่อแบบ P2P ตรงถึงหน้าจอนี้ ไม่ต้องตั้งค่า IP</div>
+          <div class="qr-url" id="qrUrlText"></div>
+          <div style="margin-top:10px; display:flex; gap:6px; justify-content:center;">
+            <button class="btn btn-sm" onclick="copyRemoteUrl()">📋 คัดลอกลิงก์รีโมต</button>
+            <button class="btn btn-sm btn-primary" onclick="initPeerHost()">🔄 สร้างห้องใหม่</button>
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--muted); background:rgba(255,255,255,0.04); padding:10px; border-radius:10px; line-height:1.5;">
+          <strong>วิธีใช้รีโมต:</strong> ใช้กล้องมือถือสแกน QR Code ด้านบน จะเปิดหน้ารีโมต <em>Karaoke Nongalex Remote</em> สามารถพิมพ์ค้นหา วางลิงก์ YouTube กดเล่น/หยุด หรือข้ามเพลงได้ทันที
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ================= MOBILE REMOTE MODE (?remote=ROOM) ================= -->
+  <div id="remoteApp" class="remote-shell hidden">
+    <div class="remote-header">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <span class="brand" style="font-size:17px;">Karaoke Nongalex Remote</span>
+          <span class="brand-credit">By Fisherman's Son</span>
+        </div>
+        <span class="room-badge" id="remoteConnBadge" style="font-size:11px;">กำลังเชื่อมต่อ...</span>
+      </div>
+      <div class="now-card">
+        <div style="min-width:0; flex:1;">
+          <div style="font-size:11px; color:var(--accent); font-weight:700;">กำลังเล่นบนจอหลัก</div>
+          <div id="remoteNowName" style="font-size:14.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ยังไม่มีเพลง</div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" onclick="sendRemoteCmd('vocal_cut')">🎤</button>
+          <button class="btn btn-sm" onclick="sendRemoteCmd('toggle')">⏯</button>
+          <button class="btn btn-primary btn-sm" onclick="sendRemoteCmd('next')">⏭</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:14px 16px; display:flex; flex-direction:column; gap:12px;">
+      <div class="input-row">
+        <input type="text" id="rUrlInput" class="input" placeholder="วางลิงก์ YouTube เพื่อส่งเข้าคิวจอหลัก..." onkeydown="if(event.key==='Enter') remoteAddUrl()" />
+        <button class="btn btn-primary btn-sm" onclick="remoteAddUrl()">+ ส่งเพลง</button>
+      </div>
+      <div class="input-row">
+        <input type="text" id="rSearchInput" class="input" placeholder="ค้นหาเพลงคาราโอเกะ..." onkeydown="if(event.key==='Enter') remoteSearchOnline()" />
+        <button class="btn btn-sm" onclick="startVoiceSearch('rSearchInput', remoteSearchOnline)">🎤</button>
+        <button class="btn btn-primary btn-sm" onclick="remoteSearchOnline()">🔍</button>
+      </div>
+      <div id="rSearchStatus" style="font-size:12px; color:var(--muted);"></div>
+      <div id="rSongsContainer" class="list"></div>
+
+      <h3 style="font-size:14px; color:var(--gold); margin-top:6px;">📋 คิวเพลงบนจอหลัก (<span id="rQueueCount">0</span>)</h3>
+      <div id="rQueueList" class="list"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ================= STATE & CATALOG =================
+    const HIT_SONGS = [
+      { title: "ซ่อน(ไม่)หา (Ghost) คาราโอเกะ", artist: "Jeff Satur", category: "สตริง", query: "ซ่อนไม่หา Jeff Satur คาราโอเกะ" },
+      { title: "นะหน้าทอง คาราโอเกะ", artist: "โจอี้ ภูวศิษฐ์", category: "สตริง", query: "นะหน้าทอง โจอี้ ภูวศิษฐ์ คาราโอเกะ" },
+      { title: "เลือดกรุ๊ปบี คาราโอเกะ", artist: "CHRRISSA", category: "สตริง", query: "เลือดกรุ๊ปบี คาราโอเกะ" },
+      { title: "โต๊ะริม (melt) คาราโอเกะ", artist: "NONT TANONT", category: "สตริง", query: "โต๊ะริม NONT TANONT คาราโอเกะ" },
+      { title: "วาดไว้ (recall) คาราโอเกะ", artist: "BOWKYLION", category: "สตริง", query: "วาดไว้ BOWKYLION คาราโอเกะ" },
+      { title: "ถ้าเราเจอกันอีก คาราโอเกะ", artist: "Tilly Birds", category: "สตริง", query: "ถ้าเราเจอกันอีก Tilly Birds คาราโอเกะ" },
+      { title: "พิง คาราโอเกะ", artist: "NONT TANONT", category: "สตริง", query: "พิง NONT TANONT คาราโอเกะ" },
+      { title: "คาถาขุนแผน (หลวงพ่อกวย) คาราโอเกะ", artist: "กานต์ ทศน", category: "ลูกทุ่ง", query: "คาถาขุนแผน กานต์ ทศน คาราโอเกะ" },
+      { title: "รักควรมีสองคน คาราโอเกะ", artist: "พร จันทพร x เนย ภัสวรรณ", category: "ลูกทุ่ง", query: "รักควรมีสองคน คาราโอเกะ" },
+      { title: "สิมาฮักหยังตอนนี้ คาราโอเกะ", artist: "ต่าย อรทัย", category: "ลูกทุ่ง", query: "สิมาฮักหยังตอนนี้ ต่าย อรทัย คาราโอเกะ" },
+      { title: "บักแตงโม คาราโอเกะ", artist: "วงฮันแนว", category: "ลูกทุ่ง", query: "บักแตงโม วงฮันแนว คาราโอเกะ" },
+      { title: "มนต์รักตจว. คาราโอเกะ", artist: "ไผ่ พงศธร", category: "ลูกทุ่ง", query: "มนต์รักตจว ไผ่ พงศธร คาราโอเกะ" },
+      { title: "เต่างอย คาราโอเกะ", artist: "จินตหรา พูนลาภ", category: "ลูกทุ่ง", query: "เต่างอย จินตหรา คาราโอเกะ" },
+      { title: "ผู้สาวขาเลาะ คาราโอเกะ", artist: "ลำไย ไหทองคำ", category: "ลูกทุ่ง", query: "ผู้สาวขาเลาะ ลำไย ไหทองคำ คาราโอเกะ" },
+      { title: "คำแพง คาราโอเกะ", artist: "แซ็ค ชุมแพ", category: "ลูกทุ่ง", query: "คำแพง แซ็ค ชุมแพ คาราโอเกะ" },
+    ];
+
+    const PIPED_APIS = [
+      "https://pipedapi.kavin.rocks",
+      "https://api.piped.private.coffee",
+      "https://pipedapi.adminforge.de",
+    ];
+
+    let queue = [];
+    let currentSong = null;
+    let localFiles = []; // { id, title, url, type:'local' }
+    let favorites = JSON.parse(localStorage.getItem("karaoke_favs_v1") || "[]");
+    let currentCategory = "all";
+    let onlineResults = [];
+    let ytPlayer = null;
+    let ytApiReady = false;
+    let pendingYtId = null;
+
+    // Web Audio API Vocal Cut (L - R center cancellation for local files)
+    let audioCtx = null, mediaSrc = null, vocalCutOn = false;
+    let dryGain = null, wetGain = null;
+
+    // PeerJS P2P Remote
+    let hostPeer = null;
+    let remoteConns = [];
+    let remotePeer = null;
+    let hostConn = null;
+    let remoteRoomId = new URLSearchParams(window.location.search).get("remote");
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(showToast._tm);
+      showToast._tm = setTimeout(() => (t.style.display = "none"), 2500);
+    }
+
+    function extractYouTubeId(input) {
+      const s = (input || "").trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      const m = s.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : null;
+    }
+
+    async function fetchYouTubeTitle(vid) {
+      try {
+        const r = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${vid}&format=json`);
+        if (r.ok) {
+          const d = await r.json();
+          return { title: d.title || `YouTube (${vid})`, artist: d.author_name || "YouTube" };
+        }
+      } catch (_) {}
+      return { title: `YouTube (${vid})`, artist: "YouTube" };
+    }
+
+    async function queryPipedSearch(keyword) {
+      const q = keyword.includes("คาราโอเกะ") || keyword.toLowerCase().includes("karaoke") ? keyword : `${keyword} คาราโอเกะ`;
+      for (const base of PIPED_APIS) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 5500);
+          const r = await fetch(`${base}/search?q=${encodeURIComponent(q)}&filter=videos`, { signal: ctrl.signal });
+          clearTimeout(timer);
+          if (!r.ok) continue;
+          const data = await r.json();
+          const items = (data.items || [])
+            .map((it) => {
+              const vid = extractYouTubeId(it.url || "");
+              if (!vid) return null;
+              return { title: it.title || vid, artist: it.uploaderName || "YouTube", src: vid, type: "youtube" };
+            })
+            .filter(Boolean)
+            .slice(0, 12);
+          if (items.length) return items;
+        } catch (_) {}
+      }
+      return [];
+    }
+
+    // ================= YOUTUBE IFRAME API =================
+    (function loadYouTubeApi() {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    })();
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiReady = true;
+      if (pendingYtId) {
+        const id = pendingYtId;
+        pendingYtId = null;
+        startYouTubeVideo(id);
+      }
+    };
+
+    function startYouTubeVideo(videoId) {
+      const host = document.getElementById("ytPlayerHost");
+      host.style.display = "block";
+      if (!ytApiReady) {
+        pendingYtId = videoId;
+        return;
+      }
+      if (!ytPlayer) {
+        host.innerHTML = `<div id="ytInner"></div>`;
+        ytPlayer = new YT.Player("ytInner", {
+          width: "100%",
+          height: "100%",
+          videoId: videoId,
+          playerVars: { autoplay: 1, rel: 0, modestbranding: 1, playsinline: 1 },
+          events: {
+            onStateChange: (ev) => {
+              if (ev.data === YT.PlayerState.ENDED) playNext();
+            },
+          },
+        });
+      } else {
+        ytPlayer.loadVideoById(videoId);
+      }
+    }
+
+    // ================= VOCAL CUT (WEB AUDIO API) =================
+    const localPlayer = document.getElementById("localPlayer");
+    localPlayer.addEventListener("ended", () => playNext());
+
+    function ensureVocalCutGraph() {
+      if (audioCtx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      mediaSrc = audioCtx.createMediaElementSource(localPlayer);
+
+      // Dry path (normal stereo)
+      dryGain = audioCtx.createGain();
+      dryGain.gain.value = 1;
+      mediaSrc.connect(dryGain).connect(audioCtx.destination);
+
+      // Wet path (L - R phase cancellation to suppress center vocals)
+      const splitter = audioCtx.createChannelSplitter(2);
+      const invertR = audioCtx.createGain();
+      invertR.gain.value = -1;
+      const merger = audioCtx.createChannelMerger(2);
+      wetGain = audioCtx.createGain();
+      wetGain.gain.value = 0;
+
+      mediaSrc.connect(splitter);
+      splitter.connect(merger, 0, 0);
+      splitter.connect(invertR, 1);
+      invertR.connect(merger, 0, 0);
+      splitter.connect(merger, 0, 1);
+      invertR.connect(merger, 0, 1);
+      merger.connect(wetGain).connect(audioCtx.destination);
+    }
+
+    function toggleVocalCut() {
+      vocalCutOn = !vocalCutOn;
+      const btn = document.getElementById("vocalCutBtn");
+      btn.textContent = vocalCutOn ? "🎤 ตัดเสียงร้อง: เปิด" : "🎤 ตัดเสียงร้อง: ปิด";
+      btn.classList.toggle("active-toggle", vocalCutOn);
+      if (currentSong?.type === "local") {
+        ensureVocalCutGraph();
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        if (dryGain && wetGain) {
+          dryGain.gain.value = vocalCutOn ? 0 : 1;
+          wetGain.gain.value = vocalCutOn ? 1 : 0;
+        }
+        showToast(vocalCutOn ? "เปิดโหมดตัดเสียงร้อง (L-R)" : "ปิดโหมดตัดเสียงร้อง");
+      } else {
+        showToast("โหมดตัดเสียงร้อง L-R ใช้กับไฟล์เพลงในเครื่อง (YouTube เลือกคลิปคาราโอเกะได้เลย)");
+      }
+    }
+
+    // ================= PLAYBACK & QUEUE =================
+    function enqueueSong(song, playNow = false) {
+      const entry = { ...song, uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}` };
+      if (playNow) {
+        queue.unshift(entry);
+        playNext();
+      } else {
+        queue.push(entry);
+        if (!currentSong) playNext();
+        else {
+          renderQueue();
+          broadcastState();
+        }
+      }
+      showToast(`เพิ่มเข้าคิว: ${entry.title}`);
+    }
+
+    function playNext() {
+      if (!queue.length) {
+        currentSong = null;
+        document.getElementById("nowTitle").textContent = "พร้อมร้องเพลง — เลือกเพลงด้านขวา หรือวางลิงก์ YouTube";
+        document.getElementById("emptyStage").style.display = "block";
+        localPlayer.pause();
+        localPlayer.style.display = "none";
+        if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+        document.getElementById("ytPlayerHost").style.display = "none";
+        renderQueue();
+        broadcastState();
+        return;
+      }
+      currentSong = queue.shift();
+      document.getElementById("emptyStage").style.display = "none";
+      document.getElementById("nowTitle").textContent = `🎵 กำลังเล่น: ${currentSong.title}`;
+
+      if (currentSong.type === "local") {
+        if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+        document.getElementById("ytPlayerHost").style.display = "none";
+        localPlayer.style.display = "block";
+        localPlayer.src = currentSong.src;
+        localPlayer.play().catch(() => {});
+        if (vocalCutOn) {
+          ensureVocalCutGraph();
+          if (dryGain && wetGain) { dryGain.gain.value = 0; wetGain.gain.value = 1; }
+        }
+      } else {
+        localPlayer.pause();
+        localPlayer.style.display = "none";
+        startYouTubeVideo(currentSong.src);
+      }
+      renderQueue();
+      broadcastState();
+    }
+
+    function togglePlayPause() {
+      if (!currentSong) return;
+      if (currentSong.type === "local") {
+        localPlayer.paused ? localPlayer.play() : localPlayer.pause();
+      } else if (ytPlayer && ytPlayer.getPlayerState) {
+        ytPlayer.getPlayerState() === YT.PlayerState.PLAYING ? ytPlayer.pauseVideo() : ytPlayer.playVideo();
+      }
+    }
+
+    function toggleFullscreen() {
+      const el = document.getElementById("videoWrap");
+      if (!document.fullscreenElement) el.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+
+    function removeFromQueue(uid) {
+      queue = queue.filter((q) => q.uid !== uid);
+      renderQueue();
+      broadcastState();
+    }
+
+    function clearQueue() {
+      queue = [];
+      renderQueue();
+      broadcastState();
+    }
+
+    function moveQueueTop(uid) {
+      const idx = queue.findIndex((q) => q.uid === uid);
+      if (idx > 0) {
+        const [item] = queue.splice(idx, 1);
+        queue.unshift(item);
+        renderQueue();
+        broadcastState();
+      }
+    }
+
+    function toggleFavorite(song) {
+      if (song.type !== "youtube" || !song.src) return;
+      const idx = favorites.findIndex((f) => f.src === song.src);
+      if (idx >= 0) {
+        favorites.splice(idx, 1);
+        showToast("ลบออกจากเพลงโปรดแล้ว");
+      } else {
+        favorites.unshift({ title: song.title, artist: song.artist || "YouTube", src: song.src, type: "youtube" });
+        showToast("บันทึกในเพลงโปรดแล้ว ⭐");
+      }
+      localStorage.setItem("karaoke_favs_v1", JSON.stringify(favorites.slice(0, 100)));
+      renderSongsList();
+    }
+
+    // ================= SIDEBAR UI =================
+    function switchSideTab(name) {
+      const map = { songs: ["stSongs", "paneSongs"], queue: ["stQueue", "paneQueue"], remote: ["stRemote", "paneRemote"] };
+      for (const [k, [tb, pn]] of Object.entries(map)) {
+        document.getElementById(tb).classList.toggle("active", k === name);
+        document.getElementById(pn).classList.toggle("active", k === name);
+      }
+    }
+
+    function setCategory(cat, el) {
+      currentCategory = cat;
+      onlineResults = [];
+      document.getElementById("searchStatus").textContent = "";
+      document.querySelectorAll(".cat-pills .pill").forEach((p) => p.classList.remove("active"));
+      if (el) el.classList.add("active");
+      renderSongsList();
+    }
+
+    function handleLocalFiles(files) {
+      for (const f of files) {
+        const url = URL.createObjectURL(f);
+        localFiles.push({ title: f.name.replace(/\.[^.]+$/, ""), artist: "ไฟล์ในเครื่อง", src: url, type: "local" });
+      }
+      currentCategory = "local";
+      renderSongsList();
+      showToast(`เพิ่มไฟล์เพลงในเครื่องแล้ว ${files.length} เพลง`);
+    }
+
+    async function addYouTubeUrl(inputId) {
+      const el = document.getElementById(inputId);
+      const vid = extractYouTubeId(el.value);
+      if (!vid) {
+        showToast("กรุณาวางลิงก์ YouTube ที่ถูกต้อง");
+        return;
+      }
+      showToast("กำลังดึงชื่อเพลงจาก YouTube...");
+      const meta = await fetchYouTubeTitle(vid);
+      enqueueSong({ title: meta.title, artist: meta.artist, src: vid, type: "youtube" });
+      el.value = "";
+    }
+
+    async function searchOnline(presetQuery) {
+      const inp = document.getElementById("searchInput");
+      const kw = (presetQuery || inp.value || "").trim();
+      if (!kw) {
+        onlineResults = [];
+        renderSongsList();
+        return;
+      }
+      if (presetQuery) inp.value = presetQuery;
+      const st = document.getElementById("searchStatus");
+      st.textContent = `กำลังค้นหา "${kw}" บน YouTube...`;
+      const items = await queryPipedSearch(kw);
+      onlineResults = items;
+      if (items.length) {
+        st.innerHTML = `พบ ${items.length} คลิปจาก YouTube (หรือ <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(kw + " คาราโอเกะ")}" target="_blank" style="color:#70a1ff;">เปิดค้นหาบน YouTube</a>)`;
+      } else {
+        st.innerHTML = `ไม่พบผลค้นหาอัตโนมัติ — <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(kw + " คาราโอเกะ")}" target="_blank" style="color:#ff9f43; font-weight:700;">คลิกเปิดค้นหาบน YouTube แล้วคัดลอกลิงก์มาวางด้านบน ↗</a>`;
+      }
+      renderSongsList();
+    }
+
+    function renderSongsList() {
+      const box = document.getElementById("songsContainer");
+      if (onlineResults.length) {
+        box.innerHTML = onlineResults
+          .map(
+            (s, i) => `
+          <div class="item">
+            <div class="item-info">
+              <div class="item-title">${esc(s.title)}</div>
+              <div class="item-sub">YouTube • ${esc(s.artist)}</div>
+            </div>
+            <div class="item-actions">
+              <button class="btn btn-xs" onclick='toggleFavorite(onlineResults[${i}])'>⭐</button>
+              <button class="btn btn-primary btn-xs" onclick='enqueueSong(onlineResults[${i}])'>+ คิว</button>
+            </div>
+          </div>`
+          )
+          .join("");
+        return;
+      }
+
+      if (currentCategory === "local") {
+        let html = `<button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="document.getElementById('localFilePicker').click()">📁 เลือกไฟล์วิดีโอ/เพลงจากเครื่อง (.mp4 / .mp3)</button>`;
+        html += localFiles
+          .map(
+            (s, i) => `
+          <div class="item">
+            <div class="item-info"><div class="item-title">${esc(s.title)}</div><div class="item-sub">ไฟล์ในเครื่อง (รองรับตัดเสียงร้อง L-R)</div></div>
+            <div class="item-actions"><button class="btn btn-primary btn-xs" onclick="enqueueSong(localFiles[${i}])">+ คิว</button></div>
+          </div>`
+          )
+          .join("");
+        box.innerHTML = html;
+        return;
+      }
+
+      if (currentCategory === "fav") {
+        if (!favorites.length) {
+          box.innerHTML = `<div style="color:var(--muted); font-size:13px; text-align:center; padding:18px;">ยังไม่มีเพลงโปรด — กดปุ่ม ⭐ ที่เพลงจากผลค้นหา YouTube เพื่อเก็บไว้ร้องครั้งหน้า</div>`;
+          return;
+        }
+        box.innerHTML = favorites
+          .map(
+            (s, i) => `
+          <div class="item">
+            <div class="item-info"><div class="item-title">${esc(s.title)}</div><div class="item-sub">⭐ ${esc(s.artist)}</div></div>
+            <div class="item-actions">
+              <button class="btn btn-xs" onclick="toggleFavorite(favorites[${i}])">✕</button>
+              <button class="btn btn-primary btn-xs" onclick="enqueueSong(favorites[${i}])">+ คิว</button>
+            </div>
+          </div>`
+          )
+          .join("");
+        return;
+      }
+
+      const list = HIT_SONGS.filter((s) => currentCategory === "all" || s.category === currentCategory);
+      box.innerHTML = list
+        .map(
+          (s) => `
+        <div class="item">
+          <div class="item-info">
+            <div class="item-title">${esc(s.title)}</div>
+            <div class="item-sub">${esc(s.category)} • ${esc(s.artist)}</div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-primary btn-xs" onclick="searchOnline('${esc(s.query).replace(/'/g, "\\'")}')">🔍 เลือกคลิป</button>
+          </div>
+        </div>`
+        )
+        .join("");
+    }
+
+    function renderQueue() {
+      document.getElementById("queueCount").textContent = queue.length;
+      const box = document.getElementById("queueList");
+      if (!queue.length) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:13px; text-align:center; padding:24px;">ยังไม่มีเพลงในคิว</div>`;
+        return;
+      }
+      box.innerHTML = queue
+        .map(
+          (q, idx) => `
+        <div class="item">
+          <div class="item-info">
+            <div class="item-title">${idx + 1}. ${esc(q.title)}</div>
+            <div class="item-sub">${q.type === "local" ? "📁 ไฟล์ในเครื่อง" : "▶ YouTube"}</div>
+          </div>
+          <div class="item-actions">
+            ${idx > 0 ? `<button class="btn btn-xs" onclick="moveQueueTop('${q.uid}')" title="เลื่อนขึ้นคิวแรก">⬆</button>` : ""}
+            <button class="btn btn-xs" onclick="removeFromQueue('${q.uid}')" title="ลบออก">✕</button>
+          </div>
+        </div>`
+        )
+        .join("");
+    }
+
+    // ================= VOICE SEARCH (th-TH) =================
+    function startVoiceSearch(inputId, onDone) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast("เบราว์เซอร์นี้ไม่รองรับการค้นหาด้วยเสียง");
+        return;
+      }
+      const rec = new SR();
+      rec.lang = "th-TH";
+      showToast("🎤 กำลังฟัง... พูดชื่อเพลงได้เลย");
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById(inputId).value = text;
+        onDone();
+      };
+      rec.start();
+    }
+
+    // ================= PEERJS P2P QR REMOTE =================
+    function getRoomUrl(roomId) {
+      const base = window.location.href.split("?")[0];
+      return `${base}?remote=${encodeURIComponent(roomId)}`;
+    }
+
+    function initPeerHost() {
+      if (typeof Peer === "undefined") {
+        document.getElementById("roomStatus").textContent = "โหมดออฟไลน์ (ไม่มี PeerJS)";
+        return;
+      }
+      if (hostPeer) hostPeer.destroy();
+      const roomCode = "karaoke-" + Math.random().toString(36).slice(2, 7);
+      document.getElementById("roomStatus").textContent = "กำลังสร้างห้อง P2P...";
+      hostPeer = new Peer(roomCode);
+      hostPeer.on("open", (id) => {
+        const url = getRoomUrl(id);
+        document.getElementById("roomStatus").textContent = `ห้องออนไลน์: ${id}`;
+        document.getElementById("qrUrlText").textContent = url;
+        document.getElementById("qrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
+      });
+      hostPeer.on("connection", (conn) => {
+        remoteConns.push(conn);
+        conn.on("open", () => {
+          showToast("📱 มีมือถือเชื่อมต่อรีโมตเข้ามาแล้ว");
+          broadcastState();
+        });
+        conn.on("data", (msg) => {
+          if (!msg || !msg.cmd) return;
+          if (msg.cmd === "enqueue" && msg.song) enqueueSong(msg.song);
+          else if (msg.cmd === "toggle") togglePlayPause();
+          else if (msg.cmd === "next") playNext();
+          else if (msg.cmd === "vocal_cut") toggleVocalCut();
+          else if (msg.cmd === "remove" && msg.uid) removeFromQueue(msg.uid);
+        });
+        conn.on("close", () => {
+          remoteConns = remoteConns.filter((c) => c !== conn);
+        });
+      });
+      hostPeer.on("error", () => {
+        document.getElementById("roomStatus").textContent = "เชื่อมต่อห้องไม่ได้ (ลองกดสร้างห้องใหม่)";
+      });
+    }
+
+    function broadcastState() {
+      const state = {
+        type: "state",
+        now: currentSong ? currentSong.title : "ยังไม่มีเพลง",
+        queue: queue.map((q) => ({ uid: q.uid, title: q.title, type: q.type })),
+      };
+      remoteConns.forEach((c) => {
+        if (c.open) c.send(state);
+      });
+    }
+
+    function copyRemoteUrl() {
+      const url = document.getElementById("qrUrlText").textContent;
+      if (url && navigator.clipboard) {
+        navigator.clipboard.writeText(url);
+        showToast("คัดลอกลิงก์รีโมตแล้ว");
+      }
+    }
+
+    // ================= MOBILE REMOTE CLIENT =================
+    let remoteOnlineResults = [];
+    function initRemoteClient(roomId) {
+      document.getElementById("playerApp").classList.add("hidden");
+      document.getElementById("remoteApp").classList.remove("hidden");
+      if (typeof Peer === "undefined") {
+        document.getElementById("remoteConnBadge").textContent = "ไม่มี PeerJS";
+        return;
+      }
+      remotePeer = new Peer();
+      remotePeer.on("open", () => {
+        hostConn = remotePeer.connect(roomId);
+        hostConn.on("open", () => {
+          document.getElementById("remoteConnBadge").textContent = "✅ เชื่อมต่อจอหลักแล้ว";
+        });
+        hostConn.on("data", (data) => {
+          if (data && data.type === "state") {
+            document.getElementById("remoteNowName").textContent = data.now || "ยังไม่มีเพลง";
+            document.getElementById("rQueueCount").textContent = (data.queue || []).length;
+            document.getElementById("rQueueList").innerHTML = (data.queue || []).length
+              ? data.queue
+                  .map(
+                    (q, i) => `
+                  <div class="item">
+                    <div class="item-info"><div class="item-title">${i + 1}. ${esc(q.title)}</div></div>
+                    <button class="btn btn-xs" onclick="sendRemoteCmd('remove', {uid:'${q.uid}'})">✕</button>
+                  </div>`
+                  )
+                  .join("")
+              : `<div style="color:var(--muted); font-size:13px;">ยังไม่มีเพลงในคิว</div>`;
+          }
+        });
+        hostConn.on("close", () => {
+          document.getElementById("remoteConnBadge").textContent = "หลุดการเชื่อมต่อ";
+        });
+      });
+    }
+
+    function sendRemoteCmd(cmd, extra = {}) {
+      if (!hostConn || !hostConn.open) {
+        showToast("ยังไม่ได้เชื่อมต่อกับจอหลัก");
+        return;
+      }
+      hostConn.send({ cmd, ...extra });
+      if (cmd === "enqueue") showToast("ส่งเพลงเข้าคิวจอหลักแล้ว ✅");
+    }
+
+    async function remoteAddUrl() {
+      const el = document.getElementById("rUrlInput");
+      const vid = extractYouTubeId(el.value);
+      if (!vid) { showToast("กรุณาวางลิงก์ YouTube"); return; }
+      const meta = await fetchYouTubeTitle(vid);
+      sendRemoteCmd("enqueue", { song: { title: meta.title, artist: meta.artist, src: vid, type: "youtube" } });
+      el.value = "";
+    }
+
+    async function remoteSearchOnline() {
+      const kw = (document.getElementById("rSearchInput").value || "").trim();
+      if (!kw) return;
+      document.getElementById("rSearchStatus").textContent = `กำลังค้นหา "${kw}"...`;
+      remoteOnlineResults = await queryPipedSearch(kw);
+      document.getElementById("rSearchStatus").textContent = remoteOnlineResults.length
+        ? `พบ ${remoteOnlineResults.length} เพลง`
+        : "ไม่พบผลลัพธ์ ลองวางลิงก์ YouTube ด้านบนแทน";
+      document.getElementById("rSongsContainer").innerHTML = remoteOnlineResults
+        .map(
+          (s, i) => `
+        <div class="item">
+          <div class="item-info"><div class="item-title">${esc(s.title)}</div><div class="item-sub">${esc(s.artist)}</div></div>
+          <button class="btn btn-primary btn-xs" onclick="sendRemoteCmd('enqueue', {song: remoteOnlineResults[${i}]})">+ ส่งคิว</button>
+        </div>`
+        )
+        .join("");
+    }
+
+    // ================= BOOT =================
+    if (remoteRoomId) {
+      initRemoteClient(remoteRoomId);
+    } else {
+      renderSongsList();
+      renderQueue();
+      initPeerHost();
+    }
+  </script>
+</body>
+</html>
