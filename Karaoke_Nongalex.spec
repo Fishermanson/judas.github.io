@@ -1,11 +1,14 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-
 a = Analysis(
-    ['app.py'],
+    ['desktop_launcher.py'],
     pathex=[],
     binaries=[],
-    datas=[('templates', 'templates')],
+    datas=[
+        ('index.html', '.'),
+        ('logo.png', '.'),
+        ('logo.ico', '.'),
+    ],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -35,4 +38,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='logo.ico',
 )
